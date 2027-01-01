@@ -1370,11 +1370,8 @@
                         };
                         if (sq) {
                             sq.xp = userProfiles[key].xp;
-                            sq.streak = Number(row.streak ?? sq.streak);
-                            sq.trend = row.trend || sq.trend;
                         }
                     });
-                    try { localStorage.setItem('terceirao_team_profiles', JSON.stringify(userProfiles)); } catch (e) {}
                 }
 
                 if (userState) {
@@ -1385,12 +1382,12 @@
                         gamesData.forEach(g => {
                             if (g.day_key !== today) return;
                             const extra = g.extra_data || {};
-                            if (g.game_key === 'tabuada') localStorage.setItem('terceirao_tabuada_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
-                            if (g.game_key === 'seq') localStorage.setItem('terceirao_seq_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
-                            if (g.game_key === 'crush') localStorage.setItem('terceirao_match3_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, score: g.score, moves: extra.moves ?? 18, locked: g.locked_today }));
-                            if (g.game_key === 'genius') localStorage.setItem('terceirao_genius_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, lockedToday: g.locked_today }));
-                            if (g.game_key === 'stroop') localStorage.setItem('terceirao_stroop_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
-                            if (g.game_key === 'cripto') localStorage.setItem('terceirao_cripto_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, lockedToday: g.locked_today }));
+                            if (g.game_key === 'tabuada') localStorage.setItem(getGameStorageKey('terceirao_tabuada_daily', squadKey), JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
+                            if (g.game_key === 'seq') localStorage.setItem(getGameStorageKey('terceirao_seq_daily', squadKey), JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
+                            if (g.game_key === 'crush') localStorage.setItem(getGameStorageKey('terceirao_match3_daily', squadKey), JSON.stringify({ dayKey: g.day_key, level: g.level, score: g.score, moves: extra.moves ?? 18, locked: g.locked_today }));
+                            if (g.game_key === 'genius') localStorage.setItem(getGameStorageKey('terceirao_genius_daily', squadKey), JSON.stringify({ dayKey: g.day_key, level: g.level, lockedToday: g.locked_today }));
+                            if (g.game_key === 'stroop') localStorage.setItem(getGameStorageKey('terceirao_stroop_daily', squadKey), JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
+                            if (g.game_key === 'cripto') localStorage.setItem(getGameStorageKey('terceirao_cripto_daily', squadKey), JSON.stringify({ dayKey: g.day_key, level: g.level, lockedToday: g.locked_today }));
                         });
                     }
                 }
@@ -1636,14 +1633,14 @@
         function resetMatch3Timer() { if (match3Locked || !match3Started) { stopMatch3Timer(); updateMatch3TimerUI(match3Locked ? 0 : 1); return; } match3Deadline = Date.now() + MATCH3_TIME_LIMIT_MS; updateMatch3TimerUI(1); startMatch3Timer(); }
         function startMatch3Timer() { stopMatch3Timer(); if (match3Locked || !match3Started) return; match3Interval = setInterval(() => { if (match3Locked || !match3Started) { stopMatch3Timer(); return; } const t = document.getElementById('tab-crush'); if (!t || t.classList.contains('hidden')) return; if (match3Busy) { match3Deadline = Date.now() + MATCH3_TIME_LIMIT_MS; return; } const left = match3Deadline - Date.now(); if (left <= 0) { updateMatch3TimerUI(0); lockMatch3ByTimeout(); return; } updateMatch3TimerUI(left / MATCH3_TIME_LIMIT_MS); }, 60); }
         function startMatch3Run() { if (match3Locked) return; match3Started = true; match3Selected = null; match3Busy = false; resetMatch3Timer(); setMatch3Status('10s para formar um trio!'); renderMatch3Grid(); }
-        function lockMatch3ByTimeout() { stopMatch3Timer(); match3Locked = true; match3Started = false; saveMatch3Progress(); playSound('error'); setMatch3Status('⏰ Tempo esgotado! Liberado amanhã.'); renderMatch3Grid(); }
-        function getMatch3TokenCountForLevel(l = match3Level) { return Math.min(MATCH3_TOKENS.length, 6 + Math.floor((Math.max(1, l) - 1) / 3)); }
-        function getMatch3DayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
-        function getMatch3GoalForLevel(l) { return MATCH3_BASE_GOAL + (l - 1) * 450; }
-        function getMatch3MovesForLevel(l) { return Math.max(10, MATCH3_BASE_MOVES - Math.floor((l - 1) / 3)); }
+        function getGameStorageKey(baseKey, squadKeyOverride = null) {
+            const sqKey = squadKeyOverride || (userState ? getProfileKey(userState.squadName) : 'aguia_de_ferro');
+            return `${baseKey}__${sqKey}`;
+        }
+
         function saveMatch3Progress() {
             const payload = { dayKey: match3DayKey, level: match3Level, score: match3Score, moves: match3Moves, locked: match3Locked };
-            try { localStorage.setItem('terceirao_match3_daily', JSON.stringify(payload)); } catch (e) {}
+            try { localStorage.setItem(getGameStorageKey('terceirao_match3_daily'), JSON.stringify(payload)); } catch (e) {}
             syncDailyGameToSupabase('crush', payload);
         }
         function randomMatch3Token() { return Math.floor(Math.random() * getMatch3TokenCountForLevel(match3Level)); }
@@ -1656,7 +1653,7 @@
         function buildShuffledMatch3Board() { let b = []; do { b = Array.from({ length: MATCH3_SIZE }, () => Array.from({ length: MATCH3_SIZE }, () => randomMatch3Token())); } while (findMatch3Matches(b).size > 0); return b; }
         function initMatch3Game(forceNew = false) {
             const todayKey = getMatch3DayKey(); match3DayKey = todayKey;
-            let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_match3_daily') || 'null'); } catch (e) {}
+            let saved = null; try { saved = JSON.parse(localStorage.getItem(getGameStorageKey('terceirao_match3_daily')) || 'null'); } catch (e) {}
             if (saved && saved.dayKey === todayKey && !forceNew) { match3Level = Math.max(1, Number(saved.level) || 1); match3Score = Math.max(0, Number(saved.score) || 0); match3Moves = typeof saved.moves === 'number' ? saved.moves : getMatch3MovesForLevel(match3Level); match3Locked = !!saved.locked; }
             else { match3Level = 1; match3Score = 0; match3Moves = getMatch3MovesForLevel(1); match3Locked = false; saveMatch3Progress(); }
             if (!Array.isArray(match3Board) || match3Board.length !== MATCH3_SIZE) match3Board = buildShuffledMatch3Board();
@@ -1724,12 +1721,12 @@
         function getTabuadaDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
         function saveTabuadaState() {
             const payload = { dayKey: tabuadaDayKey, level: tabuadaLevel, hits: tabuadaHits, lockedToday: tabuadaLockedToday };
-            try { localStorage.setItem('terceirao_tabuada_daily', JSON.stringify(payload)); } catch (e) {}
+            try { localStorage.setItem(getGameStorageKey('terceirao_tabuada_daily'), JSON.stringify(payload)); } catch (e) {}
             syncDailyGameToSupabase('tabuada', payload);
         }
         function stopTabuadaTimer() { if (tabuadaInterval) { clearInterval(tabuadaInterval); tabuadaInterval = null; } }
         function initTabuadaGame() {
-            const today = getTabuadaDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_tabuada_daily') || 'null'); } catch (e) {}
+            const today = getTabuadaDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem(getGameStorageKey('terceirao_tabuada_daily')) || 'null'); } catch (e) {}
             if (saved && saved.dayKey === today) { tabuadaDayKey = today; tabuadaLevel = Math.max(1, Number(saved.level) || 1); tabuadaHits = Math.max(0, Number(saved.hits) || 0); tabuadaLockedToday = !!saved.lockedToday; }
             else { tabuadaDayKey = today; tabuadaLevel = 1; tabuadaHits = 0; tabuadaLockedToday = false; saveTabuadaState(); }
             tabuadaActive = false; renderTabuadaStats(); updateTabuadaTimerUI(1);
@@ -1768,12 +1765,12 @@
         function getSeqDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
         function saveSeqState() {
             const payload = { dayKey: seqDayKey, level: seqLevel, hits: seqHits, lockedToday: seqLockedToday };
-            try { localStorage.setItem('terceirao_seq_daily', JSON.stringify(payload)); } catch (e) {}
+            try { localStorage.setItem(getGameStorageKey('terceirao_seq_daily'), JSON.stringify(payload)); } catch (e) {}
             syncDailyGameToSupabase('seq', payload);
         }
         function stopSeqTimer() { if (seqInterval) { clearInterval(seqInterval); seqInterval = null; } }
         function initSeqGame() {
-            const today = getSeqDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_seq_daily') || 'null'); } catch (e) {}
+            const today = getSeqDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem(getGameStorageKey('terceirao_seq_daily')) || 'null'); } catch (e) {}
             if (saved && saved.dayKey === today) { seqDayKey = today; seqLevel = Math.max(1, Number(saved.level) || 1); seqHits = Math.max(0, Number(saved.hits) || 0); seqLockedToday = !!saved.lockedToday; }
             else { seqDayKey = today; seqLevel = 1; seqHits = 0; seqLockedToday = false; saveSeqState(); }
             seqActive = false; renderSeqStats(); updateSeqTimerUI(1); document.getElementById('seq-options').innerHTML = '';
@@ -1824,14 +1821,14 @@
         function getGeniusDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
         function saveGeniusState() {
             const payload = { dayKey: geniusDayKey, level: geniusLevel, lockedToday: geniusLockedToday };
-            try { localStorage.setItem('terceirao_genius_daily', JSON.stringify(payload)); } catch (e) {}
+            try { localStorage.setItem(getGameStorageKey('terceirao_genius_daily'), JSON.stringify(payload)); } catch (e) {}
             syncDailyGameToSupabase('genius', payload);
         }
         function stopGeniusTimer() { if (geniusInterval) { clearInterval(geniusInterval); geniusInterval = null; } geniusSeqTimeouts.forEach(clearTimeout); geniusSeqTimeouts = []; }
         function setGeniusPadsDisabled(d) { for (let i = 0; i < 4; i++) { const b = document.getElementById(`genius-pad-${i}`); if (b) b.disabled = d; } }
         function updateGeniusHUD() { document.getElementById('genius-level').textContent = String(geniusLevel); document.getElementById('genius-steps').textContent = `${geniusInputIdx}/${Math.max(1, geniusSequence.length)}`; document.getElementById('genius-reward').textContent = `+${60 + (geniusLevel - 1) * 20} XP / +${30 + (geniusLevel - 1) * 12} Ouro`; }
         function initGeniusGame() {
-            stopGeniusTimer(); const today = getGeniusDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_genius_daily') || 'null'); } catch (e) {}
+            stopGeniusTimer(); const today = getGeniusDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem(getGameStorageKey('terceirao_genius_daily')) || 'null'); } catch (e) {}
             if (saved && saved.dayKey === today) { geniusDayKey = today; geniusLevel = Math.max(1, Number(saved.level) || 1); geniusLockedToday = !!saved.lockedToday; }
             else { geniusDayKey = today; geniusLevel = 1; geniusLockedToday = false; saveGeniusState(); }
             geniusSequence = []; geniusInputIdx = 0; geniusPlayingSeq = false; geniusAcceptingInput = false; setGeniusPadsDisabled(true); updateGeniusHUD();
@@ -1876,12 +1873,12 @@
         function getStroopDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
         function saveStroopState() {
             const payload = { dayKey: stroopDayKey, level: stroopLevel, hits: stroopHits, lockedToday: stroopLockedToday };
-            try { localStorage.setItem('terceirao_stroop_daily', JSON.stringify(payload)); } catch (e) {}
+            try { localStorage.setItem(getGameStorageKey('terceirao_stroop_daily'), JSON.stringify(payload)); } catch (e) {}
             syncDailyGameToSupabase('stroop', payload);
         }
         function stopStroopTimer() { if (stroopInterval) { clearInterval(stroopInterval); stroopInterval = null; } }
         function initStroopGame() {
-            const today = getStroopDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_stroop_daily') || 'null'); } catch (e) {}
+            const today = getStroopDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem(getGameStorageKey('terceirao_stroop_daily')) || 'null'); } catch (e) {}
             if (saved && saved.dayKey === today) { stroopDayKey = today; stroopLevel = Math.max(1, Number(saved.level) || 1); stroopHits = Math.max(0, Number(saved.hits) || 0); stroopLockedToday = !!saved.lockedToday; }
             else { stroopDayKey = today; stroopLevel = 1; stroopHits = 0; stroopLockedToday = false; saveStroopState(); }
             stroopActive = false; document.getElementById('stroop-level').textContent = String(stroopLevel); document.getElementById('stroop-hits').textContent = String(stroopHits); document.getElementById('stroop-options').innerHTML = '';
@@ -1912,13 +1909,13 @@
         function getCriptoDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
         function saveCriptoState() {
             const payload = { dayKey: criptoDayKey, level: criptoLevel, lockedToday: criptoLockedToday };
-            try { localStorage.setItem('terceirao_cripto_daily', JSON.stringify(payload)); } catch (e) {}
+            try { localStorage.setItem(getGameStorageKey('terceirao_cripto_daily'), JSON.stringify(payload)); } catch (e) {}
             syncDailyGameToSupabase('cripto', payload);
         }
         function stopCriptoTimer() { if (criptoInterval) { clearInterval(criptoInterval); criptoInterval = null; } }
         function startCriptoTimer() { stopCriptoTimer(); if (!criptoActive || criptoLockedToday) return; criptoDeadline = Date.now() + CRIPTO_TIME_LIMIT_MS; criptoInterval = setInterval(() => { const left = criptoDeadline - Date.now(); document.getElementById('cripto-timer-badge').textContent = `${Math.max(0, left / 1000).toFixed(1)}s`; document.getElementById('cripto-timer-bar').style.width = `${Math.max(0, Math.round((left / CRIPTO_TIME_LIMIT_MS) * 100))}%`; if (left <= 0) failCriptoRun('⏰ Tempo esgotado!'); }, 60); }
         function initCriptoGame() {
-            const today = getCriptoDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_cripto_daily') || 'null'); } catch (e) {}
+            const today = getCriptoDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem(getGameStorageKey('terceirao_cripto_daily')) || 'null'); } catch (e) {}
             if (saved && saved.dayKey === today) { criptoDayKey = today; criptoLevel = Math.max(1, Number(saved.level) || 1); criptoLockedToday = !!saved.lockedToday; }
             else { criptoDayKey = today; criptoLevel = 1; criptoLockedToday = false; saveCriptoState(); }
             criptoActive = false; generateCriptoPuzzle(false); updateCriptoControlsUI();
@@ -2203,14 +2200,15 @@
             document.getElementById('login-close-btn').classList.toggle('hidden', !hasLoggedIn);
             const m = document.getElementById('login-modal'); m.classList.remove('hidden'); m.classList.add('flex');
         }
-        function closeLoginModal() { if (!hasLoggedIn) return; const m = document.getElementById('login-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-        function confirmLoginSquad() {
+        async function confirmLoginSquad() {
             const id = parseInt(document.getElementById('login-squad-select').value, 10), sq = squads.find(s => s.id === id);
             const typedUser = (document.getElementById('login-squad-user').value || '').trim().toLowerCase();
             const typedPass = (document.getElementById('login-squad-pass').value || '').trim();
             if (!sq || typedUser !== getProfileKey(sq.name)) return showLoginError(`Usuário inválido. Use: ${getProfileKey(sq.name)}`);
             if (typedPass !== DEFAULT_SQUAD_PASS) return showLoginError('Senha incorreta! (Padrão: 1234)');
             hasLoggedIn = true; currentRole = 'squad'; applyRoleUI(); loadCurrentUser(id); closeLoginModal();
+            await loadFromSupabase();
+            initMatch3Game(false); initTabuadaGame(); initSeqGame(); initGeniusGame(); initStroopGame(); initCriptoGame();
             updateHUD(); renderRanking(); renderMissions(); renderDungeon(); renderAvatar(); renderShop(); renderAchievements(); switchTab('ranking');
             showToast(`✅ Logado como ${userState.squadName} (${userState.room})!`, 'success');
         }
