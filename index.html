@@ -975,6 +975,7 @@
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
             : null;
         let supabaseOnline = false;
+        let lastSupabaseError = '';
 
         function setSyncStatus(text, ok = true) {
             const el = document.getElementById('sync-status-label');
@@ -992,9 +993,6 @@
             const btnD = document.getElementById('btn-mode-desktop');
             if (btnM && btnD) {
                 btnM.className = isMobile
-                    ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 transition-all'
-                    : 'px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-300 hover:text-white transition-all';
-                btnD.className = !isMobile
                     ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-950 transition-all'
                     : 'px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-300 hover:text-white transition-all';
             }
@@ -1065,8 +1063,7 @@
                             price: 120 + mult * 85,
                             atk: slot === 'rightHand' ? mult * 7 : Math.max(1, Math.round(mult * 2.2)),
                             def: slot === 'leftHand' || slot === 'chest' ? mult * 7 : Math.max(1, Math.round(mult * 2.4)),
-                            color: palette[rIdx],
-                            accent: '#f8fafc'
+                            color: palette[rIdx]
                         });
                     }
                 });
@@ -1108,10 +1105,10 @@
             const day = now.getDay();
             const diffToMonday = day === 0 ? -6 : 1 - day;
             const monday = new Date(now);
-            monday.setDate(now.getDate() + diffToMonday);
             monday.setHours(7, 0, 0, 0);
+            monday.setDate(now.getDate() + diffToMonday);
             if (now < monday) monday.setDate(monday.getDate() - 7);
-            return `${monday.getFullYear()}-W${monday.getMonth() + 1}-${monday.getDate()}`;
+            return `${monday.getFullYear()}-${monday.getMonth() + 1}-${monday.getDate()}`;
         }
 
         function seededShuffle(arr, seedStr) {
@@ -1276,6 +1273,24 @@
         const DEFAULT_SQUAD_PASS = '1234';
 
         // ===== SINCRONIZAÇÃO SUPABASE =====
+        async function syncDailyGameToSupabase(gameKey, payload) {
+            if (!sbClient || !userState) return;
+            const squadKey = getProfileKey(userState.squadName);
+            const row = {
+                squad_key: squadKey,
+                game_key: gameKey,
+                day_key: payload.dayKey || getTabuadaDayKey(),
+                level: Number(payload.level) || 1,
+                score: Number(payload.score) || 0,
+                hits: Number(payload.hits) || 0,
+                locked_today: Boolean(payload.lockedToday ?? payload.locked),
+                extra_data: payload,
+                updated_at: new Date().toISOString()
+            };
+            const { error } = await sbClient.from('daily_game_states').upsert(row, { onConflict: 'squad_key,game_key' });
+            if (error) console.warn('Supabase daily game sync error:', error.message);
+        }
+
         async function syncSquadProfileToSupabase(prof) {
             if (!sbClient || !prof) return;
             const sq = squads.find(s => s.id === prof.squadId);
@@ -1308,11 +1323,23 @@
                 updated_at: new Date().toISOString()
             };
             const { error } = await sbClient.from('squad_profiles').upsert(payload, { onConflict: 'squad_id' });
-            if (error) console.warn('Supabase squad sync error:', error.message);
+            if (error) {
+                lastSupabaseError = error.message || 'Erro ao salvar perfil';
+                supabaseOnline = false;
+                setSyncStatus(`Erro Supabase: ${lastSupabaseError}`, false);
+                console.warn('Supabase squad sync error:', error.message);
+            } else {
+                lastSupabaseError = '';
+                supabaseOnline = true;
+                setSyncStatus('Supabase online • Salvo agora', true);
+            }
         }
 
         async function loadFromSupabase() {
-            if (!sbClient) return;
+            if (!sbClient) {
+                setSyncStatus('SDK Supabase não carregou', false);
+                return;
+            }
             try {
                 const { data: profilesData, error: pErr } = await sbClient.from('squad_profiles').select('*');
                 if (pErr) throw pErr;
@@ -1323,15 +1350,23 @@
                         if (!key) return;
                         const base = DEFAULT_USER_PROFILE(sq);
                         const pd = row.profile_data || {};
-                        userProfiles[key] = {
+                        const localProf = userProfiles[key];
+                        const cloudXp = Number(row.xp ?? base.xp);
+                        const localXp = localProf ? Number(localProf.xp ?? base.xp) : cloudXp;
+                        const cloudUpdated = row.updated_at ? Date.parse(row.updated_at) : 0;
+                        const localUpdated = localProf && localProf._updatedAt ? Number(localProf._updatedAt) : 0;
+                        const preferLocal = localProf && (localUpdated > cloudUpdated + 5000 || (localXp > cloudXp && cloudUpdated === 0));
+
+                        userProfiles[key] = preferLocal ? localProf : {
                             ...base,
                             ...pd,
                             squadId: row.squad_id,
                             squadName: row.squad_name || base.squadName,
                             room: row.room || base.room,
                             crest: row.crest || base.crest,
-                            xp: Number(row.xp ?? base.xp),
-                            coins: Number(row.coins ?? base.coins)
+                            xp: cloudXp,
+                            coins: Number(row.coins ?? base.coins),
+                            _updatedAt: cloudUpdated || Date.now()
                         };
                         if (sq) {
                             sq.xp = userProfiles[key].xp;
@@ -1340,6 +1375,24 @@
                         }
                     });
                     try { localStorage.setItem('terceirao_team_profiles', JSON.stringify(userProfiles)); } catch (e) {}
+                }
+
+                if (userState) {
+                    const squadKey = getProfileKey(userState.squadName);
+                    const { data: gamesData } = await sbClient.from('daily_game_states').select('*').eq('squad_key', squadKey);
+                    if (Array.isArray(gamesData)) {
+                        const today = getTabuadaDayKey();
+                        gamesData.forEach(g => {
+                            if (g.day_key !== today) return;
+                            const extra = g.extra_data || {};
+                            if (g.game_key === 'tabuada') localStorage.setItem('terceirao_tabuada_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
+                            if (g.game_key === 'seq') localStorage.setItem('terceirao_seq_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
+                            if (g.game_key === 'crush') localStorage.setItem('terceirao_match3_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, score: g.score, moves: extra.moves ?? 18, locked: g.locked_today }));
+                            if (g.game_key === 'genius') localStorage.setItem('terceirao_genius_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, lockedToday: g.locked_today }));
+                            if (g.game_key === 'stroop') localStorage.setItem('terceirao_stroop_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, hits: g.hits, lockedToday: g.locked_today }));
+                            if (g.game_key === 'cripto') localStorage.setItem('terceirao_cripto_daily', JSON.stringify({ dayKey: g.day_key, level: g.level, lockedToday: g.locked_today }));
+                        });
+                    }
                 }
 
                 const { data: vouchersData, error: vErr } = await sbClient.from('real_vouchers').select('*').order('created_at', { ascending: false });
@@ -1357,6 +1410,7 @@
                 }
 
                 supabaseOnline = true;
+                lastSupabaseError = '';
                 setSyncStatus('Supabase online • Tempo real ativo', true);
                 if (userState) {
                     const refreshed = userProfiles[getProfileKey(userState.squadName)];
@@ -1368,8 +1422,9 @@
                 renderProfVouchers();
             } catch (err) {
                 supabaseOnline = false;
-                setSyncStatus('Modo offline (cache local)', false);
-                console.warn('Supabase load error:', err.message || err);
+                lastSupabaseError = err && err.message ? err.message : 'Falha de conexão';
+                setSyncStatus(`Offline (${lastSupabaseError})`, false);
+                console.warn('Supabase load error:', err && err.message ? err.message : err);
             }
         }
 
@@ -1392,6 +1447,7 @@
 
         function saveCurrentUserProfile() {
             if (!userState) return;
+            userState._updatedAt = Date.now();
             const key = getProfileKey(userState.squadName);
             userProfiles[key] = userState;
             const sq = squads.find(s => s.id === userState.squadId);
@@ -1585,7 +1641,11 @@
         function getMatch3DayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
         function getMatch3GoalForLevel(l) { return MATCH3_BASE_GOAL + (l - 1) * 450; }
         function getMatch3MovesForLevel(l) { return Math.max(10, MATCH3_BASE_MOVES - Math.floor((l - 1) / 3)); }
-        function saveMatch3Progress() { try { localStorage.setItem('terceirao_match3_daily', JSON.stringify({ dayKey: match3DayKey, level: match3Level, score: match3Score, moves: match3Moves, locked: match3Locked })); } catch (e) {} }
+        function saveMatch3Progress() {
+            const payload = { dayKey: match3DayKey, level: match3Level, score: match3Score, moves: match3Moves, locked: match3Locked };
+            try { localStorage.setItem('terceirao_match3_daily', JSON.stringify(payload)); } catch (e) {}
+            syncDailyGameToSupabase('crush', payload);
+        }
         function randomMatch3Token() { return Math.floor(Math.random() * getMatch3TokenCountForLevel(match3Level)); }
         function findMatch3Matches(board) {
             const matched = new Set();
@@ -1662,7 +1722,11 @@
         const TABUADA_TIME_LIMIT_MS = 5000;
         let tabuadaLevel = 1, tabuadaHits = 0, tabuadaAnswer = 0, tabuadaActive = false, tabuadaLockedToday = false, tabuadaDayKey = '', tabuadaDeadline = 0, tabuadaInterval = null;
         function getTabuadaDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
-        function saveTabuadaState() { try { localStorage.setItem('terceirao_tabuada_daily', JSON.stringify({ dayKey: tabuadaDayKey, level: tabuadaLevel, hits: tabuadaHits, lockedToday: tabuadaLockedToday })); } catch (e) {} }
+        function saveTabuadaState() {
+            const payload = { dayKey: tabuadaDayKey, level: tabuadaLevel, hits: tabuadaHits, lockedToday: tabuadaLockedToday };
+            try { localStorage.setItem('terceirao_tabuada_daily', JSON.stringify(payload)); } catch (e) {}
+            syncDailyGameToSupabase('tabuada', payload);
+        }
         function stopTabuadaTimer() { if (tabuadaInterval) { clearInterval(tabuadaInterval); tabuadaInterval = null; } }
         function initTabuadaGame() {
             const today = getTabuadaDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_tabuada_daily') || 'null'); } catch (e) {}
@@ -1702,7 +1766,11 @@
         const SEQ_TIME_LIMIT_MS = 10000;
         let seqLevel = 1, seqHits = 0, seqAnswer = 0, seqActive = false, seqLockedToday = false, seqDayKey = '', seqDeadline = 0, seqInterval = null;
         function getSeqDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
-        function saveSeqState() { try { localStorage.setItem('terceirao_seq_daily', JSON.stringify({ dayKey: seqDayKey, level: seqLevel, hits: seqHits, lockedToday: seqLockedToday })); } catch (e) {} }
+        function saveSeqState() {
+            const payload = { dayKey: seqDayKey, level: seqLevel, hits: seqHits, lockedToday: seqLockedToday };
+            try { localStorage.setItem('terceirao_seq_daily', JSON.stringify(payload)); } catch (e) {}
+            syncDailyGameToSupabase('seq', payload);
+        }
         function stopSeqTimer() { if (seqInterval) { clearInterval(seqInterval); seqInterval = null; } }
         function initSeqGame() {
             const today = getSeqDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_seq_daily') || 'null'); } catch (e) {}
@@ -1754,7 +1822,11 @@
         ];
         let geniusLevel = 1, geniusSequence = [], geniusInputIdx = 0, geniusPlayingSeq = false, geniusAcceptingInput = false, geniusLockedToday = false, geniusDayKey = '', geniusDeadline = 0, geniusInterval = null, geniusSeqTimeouts = [];
         function getGeniusDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
-        function saveGeniusState() { try { localStorage.setItem('terceirao_genius_daily', JSON.stringify({ dayKey: geniusDayKey, level: geniusLevel, lockedToday: geniusLockedToday })); } catch (e) {} }
+        function saveGeniusState() {
+            const payload = { dayKey: geniusDayKey, level: geniusLevel, lockedToday: geniusLockedToday };
+            try { localStorage.setItem('terceirao_genius_daily', JSON.stringify(payload)); } catch (e) {}
+            syncDailyGameToSupabase('genius', payload);
+        }
         function stopGeniusTimer() { if (geniusInterval) { clearInterval(geniusInterval); geniusInterval = null; } geniusSeqTimeouts.forEach(clearTimeout); geniusSeqTimeouts = []; }
         function setGeniusPadsDisabled(d) { for (let i = 0; i < 4; i++) { const b = document.getElementById(`genius-pad-${i}`); if (b) b.disabled = d; } }
         function updateGeniusHUD() { document.getElementById('genius-level').textContent = String(geniusLevel); document.getElementById('genius-steps').textContent = `${geniusInputIdx}/${Math.max(1, geniusSequence.length)}`; document.getElementById('genius-reward').textContent = `+${60 + (geniusLevel - 1) * 20} XP / +${30 + (geniusLevel - 1) * 12} Ouro`; }
@@ -1802,7 +1874,11 @@
         ];
         let stroopLevel = 1, stroopHits = 0, stroopActive = false, stroopLockedToday = false, stroopDayKey = '', stroopTargetKey = 'red', stroopDeadline = 0, stroopInterval = null;
         function getStroopDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
-        function saveStroopState() { try { localStorage.setItem('terceirao_stroop_daily', JSON.stringify({ dayKey: stroopDayKey, level: stroopLevel, hits: stroopHits, lockedToday: stroopLockedToday })); } catch (e) {} }
+        function saveStroopState() {
+            const payload = { dayKey: stroopDayKey, level: stroopLevel, hits: stroopHits, lockedToday: stroopLockedToday };
+            try { localStorage.setItem('terceirao_stroop_daily', JSON.stringify(payload)); } catch (e) {}
+            syncDailyGameToSupabase('stroop', payload);
+        }
         function stopStroopTimer() { if (stroopInterval) { clearInterval(stroopInterval); stroopInterval = null; } }
         function initStroopGame() {
             const today = getStroopDayKey(); let saved = null; try { saved = JSON.parse(localStorage.getItem('terceirao_stroop_daily') || 'null'); } catch (e) {}
@@ -1834,7 +1910,11 @@
         const CRIPTO_TIME_LIMIT_MS = 10000;
         let criptoLevel = 1, criptoTarget = 42, criptoNumbers = [], criptoUsedIdx = new Set(), criptoTokens = [], criptoActive = false, criptoLockedToday = false, criptoDayKey = '', criptoDeadline = 0, criptoInterval = null;
         function getCriptoDayKey() { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; }
-        function saveCriptoState() { try { localStorage.setItem('terceirao_cripto_daily', JSON.stringify({ dayKey: criptoDayKey, level: criptoLevel, lockedToday: criptoLockedToday })); } catch (e) {} }
+        function saveCriptoState() {
+            const payload = { dayKey: criptoDayKey, level: criptoLevel, lockedToday: criptoLockedToday };
+            try { localStorage.setItem('terceirao_cripto_daily', JSON.stringify(payload)); } catch (e) {}
+            syncDailyGameToSupabase('cripto', payload);
+        }
         function stopCriptoTimer() { if (criptoInterval) { clearInterval(criptoInterval); criptoInterval = null; } }
         function startCriptoTimer() { stopCriptoTimer(); if (!criptoActive || criptoLockedToday) return; criptoDeadline = Date.now() + CRIPTO_TIME_LIMIT_MS; criptoInterval = setInterval(() => { const left = criptoDeadline - Date.now(); document.getElementById('cripto-timer-badge').textContent = `${Math.max(0, left / 1000).toFixed(1)}s`; document.getElementById('cripto-timer-bar').style.width = `${Math.max(0, Math.round((left / CRIPTO_TIME_LIMIT_MS) * 100))}%`; if (left <= 0) failCriptoRun('⏰ Tempo esgotado!'); }, 60); }
         function initCriptoGame() {
