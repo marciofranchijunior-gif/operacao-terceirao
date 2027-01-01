@@ -97,20 +97,20 @@
             height: 56px;
             border-radius: 0.75rem;
             background-image: url('assets/equip_normal.png');
-            background-size: 565% 355%;
+            background-size: 465% 270%;
             background-repeat: no-repeat;
-            background-color: #f1f5f9;
+            background-color: #f8fafc;
             border: 1px solid rgba(148, 163, 184, 0.35);
             flex-shrink: 0;
         }
-        .sprite-helmet     { background-position: 5.5% 36%; }
-        .sprite-chest      { background-position: 35.2% 36%; }
-        .sprite-rightHand  { background-position: 64.8% 36%; }
-        .sprite-leftHand   { background-position: 94.5% 36%; }
-        .sprite-legs       { background-position: 5.5% 89%; }
-        .sprite-boots      { background-position: 35.2% 89%; }
-        .sprite-background { background-position: 64.8% 89%; }
-        .sprite-tutor      { background-position: 94.5% 89%; }
+        .sprite-helmet     { background-position: 3.5% 23%; }
+        .sprite-chest      { background-position: 34.5% 23%; }
+        .sprite-rightHand  { background-position: 65.5% 23%; }
+        .sprite-leftHand   { background-position: 96.5% 23%; }
+        .sprite-legs       { background-position: 3.5% 84%; }
+        .sprite-boots      { background-position: 34.5% 84%; }
+        .sprite-background { background-position: 65.5% 82%; }
+        .sprite-tutor      { background-position: 96.5% 84%; }
 
         .rpg-showcase {
             display: grid;
@@ -142,21 +142,30 @@
             background: #090d16;
             min-height: 255px;
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             justify-content: center;
         }
         .rpg-center-bg {
             position: absolute;
             inset: 0;
             background-image: url('assets/equip_normal.png');
-            background-size: 565% 355%;
-            background-position: 64.8% 89%;
-            opacity: 0.85;
+            background-size: 465% 270%;
+            background-position: 65.5% 74%;
+            opacity: 0.95;
             pointer-events: none;
         }
-        .rpg-center-stage svg {
+        .rpg-center-stage svg,
+        .rpg-center-stage img.char-art {
             position: relative;
             z-index: 2;
+        }
+        .rpg-center-stage img.char-art {
+            width: 100%;
+            max-width: 195px;
+            height: 245px;
+            object-fit: cover;
+            object-position: top center;
+            filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
         }
 
         .rarity-filter-Normal        { filter: none; }
@@ -394,7 +403,8 @@
                         <div id="avatar-slots-left" class="rpg-slot-col"></div>
                         <div class="rpg-center-stage">
                             <div id="avatar-bg-layer" class="rpg-center-bg"></div>
-                            <svg id="avatar-svg" viewBox="0 0 260 320" class="w-full max-w-[185px] h-auto" xmlns="http://www.w3.org/2000/svg"></svg>
+                            <img id="avatar-char-img" class="char-art" alt="Personagem" onerror="this.classList.add('hidden'); document.getElementById('avatar-svg').classList.remove('hidden');" />
+                            <svg id="avatar-svg" viewBox="0 0 260 320" class="hidden w-full max-w-[185px] h-auto" xmlns="http://www.w3.org/2000/svg"></svg>
                         </div>
                         <div id="avatar-slots-right" class="rpg-slot-col"></div>
                     </div>
@@ -821,7 +831,8 @@
                         <div id="profile-slots-left" class="rpg-slot-col"></div>
                         <div class="rpg-center-stage" style="min-height: 230px;">
                             <div id="profile-bg-layer" class="rpg-center-bg"></div>
-                            <svg id="profile-modal-avatar-svg" viewBox="0 0 260 320" class="w-full max-w-[155px] h-auto" xmlns="http://www.w3.org/2000/svg"></svg>
+                            <img id="profile-modal-char-img" class="char-art" alt="Personagem" onerror="this.classList.add('hidden'); document.getElementById('profile-modal-avatar-svg').classList.remove('hidden');" />
+                            <svg id="profile-modal-avatar-svg" viewBox="0 0 260 320" class="hidden w-full max-w-[155px] h-auto" xmlns="http://www.w3.org/2000/svg"></svg>
                         </div>
                         <div id="profile-slots-right" class="rpg-slot-col"></div>
                     </div>
@@ -1048,7 +1059,7 @@
 
             <div id="login-error-msg" class="hidden text-xs font-bold text-red-400 bg-red-950/60 border border-red-500/40 rounded-xl px-3 py-2"></div>
             <div class="mt-3 flex justify-end">
-                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-007</span>
+                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-008</span>
             </div>
         </div>
     </div>
@@ -1089,22 +1100,22 @@
         const CURRENT_YEAR = new Date().getFullYear();
 
         const squads = [
-            { id: 1,  name: 'Águia de Ferro',   room: '3º A', crest: '🦅', xp: 5120, streak: 5, trend: 'up' },
-            { id: 2,  name: 'Tropa Pitágoras',  room: '3º A', crest: '📐', xp: 4390, streak: 2, trend: 'flat' },
-            { id: 3,  name: 'Falcão de Aço',    room: '3º A', crest: '🪶', xp: 4820, streak: 4, trend: 'up' },
-            { id: 4,  name: 'Titãs de Euler',   room: '3º A', crest: '🛡️', xp: 3980, streak: 1, trend: 'flat' },
-            { id: 5,  name: 'Esquadrão Ômega',  room: '3º B', crest: '⚡', xp: 5340, streak: 6, trend: 'up' },
-            { id: 6,  name: 'Lobos da Lógica',  room: '3º B', crest: '🐺', xp: 4680, streak: 3, trend: 'up' },
-            { id: 7,  name: 'Fênix Dourada',    room: '3º B', crest: '🔥', xp: 4250, streak: 2, trend: 'flat' },
-            { id: 8,  name: 'Guardiões Delta',  room: '3º B', crest: '⚔️', xp: 3890, streak: 1, trend: 'down' },
-            { id: 9,  name: 'Legião Gauss',     room: '3º C', crest: '🧠', xp: 4950, streak: 5, trend: 'up' },
-            { id: 10, name: 'Sentinela Cyber',  room: '3º C', crest: '🤖', xp: 4510, streak: 3, trend: 'flat' },
-            { id: 11, name: 'Dragões de Euler', room: '3º C', crest: '🐉', xp: 4180, streak: 2, trend: 'up' },
-            { id: 12, name: 'Vanguarda Sigma',  room: '3º C', crest: '🏹', xp: 3760, streak: 1, trend: 'down' },
-            { id: 13, name: 'Ordem de Newton',  room: '3º D', crest: '🍎', xp: 4790, streak: 4, trend: 'up' },
-            { id: 14, name: 'Cavaleiros Pi',    room: '3º D', crest: '⚔️', xp: 4440, streak: 3, trend: 'flat' },
-            { id: 15, name: 'Império Quantum',  room: '3º D', crest: '⚛️', xp: 4090, streak: 2, trend: 'up' },
-            { id: 16, name: 'Aliança Prisma',   room: '3º D', crest: '💎', xp: 3650, streak: 1, trend: 'flat' }
+            { id: 1,  name: 'Águia de Ferro',   room: '3º A', crest: '🦅', gender: 'boy',  xp: 5120, streak: 5, trend: 'up' },
+            { id: 2,  name: 'Tropa Pitágoras',  room: '3º A', crest: '📐', gender: 'girl', xp: 4390, streak: 2, trend: 'flat' },
+            { id: 3,  name: 'Falcão de Aço',    room: '3º A', crest: '🪶', gender: 'boy',  xp: 4820, streak: 4, trend: 'up' },
+            { id: 4,  name: 'Titãs de Euler',   room: '3º A', crest: '🛡️', gender: 'girl', xp: 3980, streak: 1, trend: 'flat' },
+            { id: 5,  name: 'Esquadrão Ômega',  room: '3º B', crest: '⚡', gender: 'boy',  xp: 5340, streak: 6, trend: 'up' },
+            { id: 6,  name: 'Lobos da Lógica',  room: '3º B', crest: '🐺', gender: 'girl', xp: 4680, streak: 3, trend: 'up' },
+            { id: 7,  name: 'Fênix Dourada',    room: '3º B', crest: '🔥', gender: 'girl', xp: 4250, streak: 2, trend: 'flat' },
+            { id: 8,  name: 'Guardiões Delta',  room: '3º B', crest: '⚔️', gender: 'boy',  xp: 3890, streak: 1, trend: 'down' },
+            { id: 9,  name: 'Legião Gauss',     room: '3º C', crest: '🧠', gender: 'boy',  xp: 4950, streak: 5, trend: 'up' },
+            { id: 10, name: 'Sentinela Cyber',  room: '3º C', crest: '🤖', gender: 'girl', xp: 4510, streak: 3, trend: 'flat' },
+            { id: 11, name: 'Dragões de Euler', room: '3º C', crest: '🐉', gender: 'boy',  xp: 4180, streak: 2, trend: 'up' },
+            { id: 12, name: 'Vanguarda Sigma',  room: '3º C', crest: '🏹', gender: 'girl', xp: 3760, streak: 1, trend: 'down' },
+            { id: 13, name: 'Ordem de Newton',  room: '3º D', crest: '🍎', gender: 'girl', xp: 4790, streak: 4, trend: 'up' },
+            { id: 14, name: 'Cavaleiros Pi',    room: '3º D', crest: '⚔️', gender: 'boy',  xp: 4440, streak: 3, trend: 'flat' },
+            { id: 15, name: 'Império Quantum',  room: '3º D', crest: '⚛️', gender: 'boy',  xp: 4090, streak: 2, trend: 'up' },
+            { id: 16, name: 'Aliança Prisma',   room: '3º D', crest: '💎', gender: 'girl', xp: 3650, streak: 1, trend: 'flat' }
         ];
 
         const BOSS_ROSTER = [
@@ -2217,6 +2228,19 @@
         }
 
         // ===== ARSENAL & LOJA =====
+        function getSquadCharacterSrc(squadIdOrName) {
+            const sq = squads.find(s => s.id === squadIdOrName || s.name === squadIdOrName);
+            const gender = sq ? sq.gender : 'boy';
+            return gender === 'girl' ? 'assets/char_girl.png' : 'assets/char_boy.png';
+        }
+        function applyCharacterArt(imgId, svgId, squadIdOrName) {
+            const img = document.getElementById(imgId);
+            const svg = document.getElementById(svgId);
+            if (!img) return;
+            img.classList.remove('hidden');
+            if (svg) svg.classList.add('hidden');
+            img.src = getSquadCharacterSrc(squadIdOrName);
+        }
         function buildAvatarSvgMarkup(eq = {}) {
             const bg = shopItems.find(i => i.id === eq.background), helm = shopItems.find(i => i.id === eq.helmet), chest = shopItems.find(i => i.id === eq.chest), legs = shopItems.find(i => i.id === eq.legs), boots = shopItems.find(i => i.id === eq.boots), rH = shopItems.find(i => i.id === eq.rightHand), lH = shopItems.find(i => i.id === eq.leftHand);
             return `<rect x="0" y="0" width="260" height="320" rx="18" fill="${bg ? bg.color : '#0f172a'}" opacity="0.08" /><ellipse cx="130" cy="286" rx="68" ry="14" fill="#38bdf8" opacity="0.28" /><rect x="98" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="136" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="94" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="132" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="86" y="108" width="88" height="84" rx="16" fill="${chest ? chest.color : '#1e293b'}" stroke="#e2e8f0" stroke-opacity="0.35" /><circle cx="130" cy="74" r="30" fill="#f1f5f9" /><path d="M96 72 Q130 32 164 72 Z" fill="${helm ? helm.color : '#64748b'}" /><rect x="192" y="72" width="12" height="150" rx="5" fill="${rH ? rH.color : '#f59e0b'}" /><polygon points="198,48 184,78 212,78" fill="#fbbf24" /><path d="M46 118 L82 118 L76 184 Q64 206 52 184 Z" fill="${lH ? lH.color : '#0284c7'}" stroke="#e2e8f0" stroke-opacity="0.45" />`;
@@ -2248,6 +2272,7 @@
             document.getElementById('avatar-atk').textContent = st.atk;
             document.getElementById('avatar-def').textContent = st.def;
             document.getElementById('avatar-svg').innerHTML = buildAvatarSvgMarkup(userState.equipped);
+            applyCharacterArt('avatar-char-img', 'avatar-svg', userState.squadId);
             applyBgLayerRarity('avatar-bg-layer', userState.equipped);
 
             const leftEl = document.getElementById('avatar-slots-left');
@@ -2451,6 +2476,7 @@
             document.getElementById('profile-modal-quest-year').textContent = (prof.yearlyStats.questAnswered || 0).toLocaleString('pt-BR');
             document.getElementById('profile-modal-enem-year').textContent = (prof.yearlyStats.enemAnswered || 0).toLocaleString('pt-BR');
             document.getElementById('profile-modal-avatar-svg').innerHTML = buildAvatarSvgMarkup(prof.equipped);
+            applyCharacterArt('profile-modal-char-img', 'profile-modal-avatar-svg', prof.squadName);
             applyBgLayerRarity('profile-bg-layer', prof.equipped);
             const pLeft = document.getElementById('profile-slots-left');
             const pRight = document.getElementById('profile-slots-right');
