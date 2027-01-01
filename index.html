@@ -2200,6 +2200,12 @@
             document.getElementById('login-close-btn').classList.toggle('hidden', !hasLoggedIn);
             const m = document.getElementById('login-modal'); m.classList.remove('hidden'); m.classList.add('flex');
         }
+        function closeLoginModal() {
+            const m = document.getElementById('login-modal');
+            if (!m) return;
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
         async function confirmLoginSquad() {
             const id = parseInt(document.getElementById('login-squad-select').value, 10), sq = squads.find(s => s.id === id);
             const typedUser = (document.getElementById('login-squad-user').value || '').trim().toLowerCase();
