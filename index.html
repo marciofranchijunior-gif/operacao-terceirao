@@ -964,7 +964,7 @@
 
             <div id="login-error-msg" class="hidden text-xs font-bold text-red-400 bg-red-950/60 border border-red-500/40 rounded-xl px-3 py-2"></div>
             <div class="mt-3 flex justify-end">
-                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-002</span>
+                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-003</span>
             </div>
         </div>
     </div>
@@ -1259,7 +1259,11 @@
             squads.forEach(sq => {
                 const key = getProfileKey(sq.name);
                 if (!userProfiles[key]) userProfiles[key] = DEFAULT_USER_PROFILE(sq);
-                else { sq.xp = userProfiles[key].xp; ensureYearlyStats(userProfiles[key]); }
+                else {
+                    if (typeof userProfiles[key].xp !== 'number') userProfiles[key].xp = sq.xp;
+                    sq.xp = userProfiles[key].xp;
+                    ensureYearlyStats(userProfiles[key]);
+                }
             });
             try { localStorage.setItem('terceirao_team_profiles', JSON.stringify(userProfiles)); } catch (e) {}
         }
@@ -1289,8 +1293,27 @@
             return `terceirao_${gameKey}_daily_${getActiveSquadKey()}`;
         }
 
+        function parseIsoTime(ts) {
+            const t = ts ? Date.parse(ts) : 0;
+            return Number.isFinite(t) ? t : 0;
+        }
+
+        function getLocalUpdatedAt(key) {
+            try {
+                const raw = localStorage.getItem(`terceirao_updated_at_${key}`);
+                return raw ? Number(raw) || 0 : 0;
+            } catch (e) { return 0; }
+        }
+
+        function setLocalUpdatedAt(key, tsMs) {
+            try { localStorage.setItem(`terceirao_updated_at_${key}`, String(tsMs || Date.now())); } catch (e) {}
+        }
+
         async function syncGameStateToSupabase(gameKey, stateObj) {
             const squadKey = getActiveSquadKey();
+            const nowIso = new Date().toISOString();
+            const nowMs = Date.now();
+            setLocalUpdatedAt(`${squadKey}_${gameKey}`, nowMs);
             if (!dailyGameStatesCache[squadKey]) dailyGameStatesCache[squadKey] = {};
             dailyGameStatesCache[squadKey][gameKey] = {
                 day_key: stateObj.dayKey,
@@ -1298,7 +1321,8 @@
                 score: Number(stateObj.score) || 0,
                 hits: Number(stateObj.hits) || 0,
                 locked_today: !!(stateObj.lockedToday ?? stateObj.locked),
-                extra_data: { moves: stateObj.moves }
+                extra_data: { moves: stateObj.moves },
+                updated_at: nowIso
             };
             if (!sbClient) return;
             try {
@@ -1311,7 +1335,7 @@
                     hits: Number(stateObj.hits) || 0,
                     locked_today: !!(stateObj.lockedToday ?? stateObj.locked),
                     extra_data: { moves: stateObj.moves },
-                    updated_at: new Date().toISOString()
+                    updated_at: nowIso
                 }, { onConflict: 'squad_key,game_key' });
                 if (error) {
                     setSyncStatus(`Erro ao salvar jogo: ${error.message}`, false);
@@ -1335,6 +1359,14 @@
                 if (!dailyGameStatesCache[squadKey]) dailyGameStatesCache[squadKey] = {};
                 if (Array.isArray(data)) {
                     data.forEach(row => {
+                        const remoteMs = parseIsoTime(row.updated_at);
+                        const localMs = getLocalUpdatedAt(`${squadKey}_${row.game_key}`);
+                        let localSaved = null;
+                        try { localSaved = JSON.parse(localStorage.getItem(`terceirao_${row.game_key}_daily_${squadKey}`) || 'null'); } catch (e) {}
+                        const sameDayLocal = localSaved && localSaved.dayKey === row.day_key;
+                        if (sameDayLocal && localMs > remoteMs + 1500) {
+                            return;
+                        }
                         dailyGameStatesCache[squadKey][row.game_key] = row;
                         const localPayload = {
                             dayKey: row.day_key,
@@ -1347,6 +1379,7 @@
                         };
                         try {
                             localStorage.setItem(`terceirao_${row.game_key}_daily_${squadKey}`, JSON.stringify(localPayload));
+                            if (remoteMs > 0) setLocalUpdatedAt(`${squadKey}_${row.game_key}`, remoteMs);
                         } catch (e) {}
                     });
                 }
@@ -1359,6 +1392,8 @@
             if (!sbClient || !prof) return;
             const sq = squads.find(s => s.id === prof.squadId);
             const squadKey = getProfileKey(prof.squadName);
+            const nowIso = new Date().toISOString();
+            setLocalUpdatedAt(`profile_${squadKey}`, Date.now());
             const payload = {
                 squad_id: prof.squadId,
                 squad_key: squadKey,
@@ -1384,7 +1419,7 @@
                     dungeonTimers: prof.dungeonTimers,
                     yearlyStats: prof.yearlyStats
                 },
-                updated_at: new Date().toISOString()
+                updated_at: nowIso
             };
             const { error } = await sbClient.from('squad_profiles').upsert(payload, { onConflict: 'squad_id' });
             if (error) {
@@ -1406,17 +1441,36 @@
                         const key = row.squad_key || (sq ? getProfileKey(sq.name) : null);
                         if (!key) return;
                         const base = DEFAULT_USER_PROFILE(sq);
+                        const existingLocal = userProfiles[key];
+                        const remoteMs = parseIsoTime(row.updated_at);
+                        const localMs = getLocalUpdatedAt(`profile_${key}`);
                         const pd = row.profile_data || {};
+
+                        if (existingLocal && localMs > remoteMs + 2000) {
+                            if (sq) sq.xp = existingLocal.xp;
+                            return;
+                        }
+
+                        const mergedMissionResults = { ...(existingLocal ? existingLocal.missionResults : {}), ...(pd.missionResults || {}) };
+                        const mergedDungeonResults = { ...(existingLocal ? existingLocal.dungeonResults : {}), ...(pd.dungeonResults || {}) };
+                        const mergedOwnedItems = Array.from(new Set([...(base.ownedItems || []), ...(existingLocal ? existingLocal.ownedItems : []), ...(pd.ownedItems || [])]));
+
                         userProfiles[key] = {
                             ...base,
+                            ...(existingLocal || {}),
                             ...pd,
+                            ownedItems: mergedOwnedItems,
+                            equipped: { ...base.equipped, ...(existingLocal ? existingLocal.equipped : {}), ...(pd.equipped || {}) },
+                            missionResults: mergedMissionResults,
+                            dungeonResults: mergedDungeonResults,
                             squadId: row.squad_id,
                             squadName: row.squad_name || base.squadName,
                             room: row.room || base.room,
                             crest: row.crest || base.crest,
-                            xp: Number(row.xp ?? base.xp),
-                            coins: Number(row.coins ?? base.coins)
+                            xp: Math.max(Number(row.xp ?? base.xp), existingLocal && localMs > remoteMs ? Number(existingLocal.xp || 0) : 0),
+                            coins: localMs > remoteMs && existingLocal ? Number(existingLocal.coins ?? base.coins) : Number(row.coins ?? base.coins)
                         };
+                        if (remoteMs > 0) setLocalUpdatedAt(`profile_${key}`, remoteMs);
                         if (sq) {
                             sq.xp = userProfiles[key].xp;
                             sq.streak = Number(row.streak ?? sq.streak);
@@ -1478,6 +1532,7 @@
             if (!userState) return;
             const key = getProfileKey(userState.squadName);
             userProfiles[key] = userState;
+            setLocalUpdatedAt(`profile_${key}`, Date.now());
             const sq = squads.find(s => s.id === userState.squadId);
             if (sq) sq.xp = userState.xp;
             try { localStorage.setItem('terceirao_team_profiles', JSON.stringify(userProfiles)); } catch (e) {}
