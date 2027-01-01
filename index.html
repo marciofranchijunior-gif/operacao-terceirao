@@ -90,6 +90,36 @@
         body.mobile-preview-mode #dungeon-header-row { flex-direction: column !important; align-items: stretch !important; }
         body.mobile-preview-mode #dungeon-progress-card { width: 100% !important; min-width: 0 !important; }
         body.mobile-preview-mode #dungeon-grid { grid-template-columns: 1fr !important; }
+
+        /* ===== SPRITE SHEET 4x2 (Recorte CSS para os 8 slots) ===== */
+        .equip-sprite {
+            width: 56px;
+            height: 56px;
+            border-radius: 0.75rem;
+            background-image: url('assets/equip_normal.png');
+            background-size: 400% 200%;
+            background-repeat: no-repeat;
+            background-color: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            flex-shrink: 0;
+        }
+        .sprite-helmet     { background-position: 0% 0%; }
+        .sprite-chest      { background-position: 33.33% 0%; }
+        .sprite-rightHand  { background-position: 66.66% 0%; }
+        .sprite-leftHand   { background-position: 100% 0%; }
+        .sprite-legs       { background-position: 0% 100%; }
+        .sprite-boots      { background-position: 33.33% 100%; }
+        .sprite-background { background-position: 66.66% 100%; }
+        .sprite-tutor      { background-position: 100% 100%; }
+
+        .rarity-filter-Normal        { filter: none; }
+        .rarity-filter-Raro          { filter: hue-rotate(15deg) saturate(1.15); }
+        .rarity-filter-Épico         { filter: hue-rotate(250deg) saturate(1.25); }
+        .rarity-filter-Lendário      { filter: sepia(0.35) saturate(1.4) brightness(1.05); }
+        .rarity-filter-Mítico        { filter: hue-rotate(310deg) saturate(1.35); }
+        .rarity-filter-Divino        { filter: hue-rotate(165deg) saturate(1.3) brightness(1.08); }
+        .rarity-filter-Supremo       { filter: hue-rotate(20deg) contrast(1.1) saturate(1.45); }
+        .rarity-filter-Transcendente { filter: hue-rotate(275deg) contrast(1.15) saturate(1.55) brightness(1.1); }
     </style>
 </head>
 <body class="mobile-preview-mode selection:bg-amber-500/30 selection:text-amber-200">
@@ -316,6 +346,7 @@
                     <div class="w-full rounded-2xl p-4 bg-gradient-to-b from-slate-900 via-[#0d1629] to-slate-950 border border-slate-700/80 flex items-center justify-center mb-4">
                         <svg id="avatar-svg" viewBox="0 0 260 320" class="w-full max-w-[210px] h-auto" xmlns="http://www.w3.org/2000/svg"></svg>
                     </div>
+                    <div id="avatar-equipped-slots" class="grid grid-cols-4 gap-1.5 w-full mb-4"></div>
                     <div class="grid grid-cols-2 gap-3 w-full">
                         <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 text-center">
                             <div class="text-[10px] uppercase text-slate-400 font-bold">Ataque Total</div>
@@ -393,11 +424,9 @@
                     </div>
                     <span id="seq-timer-badge" class="px-2.5 py-1 rounded-xl bg-cyan-500/15 border border-cyan-500/40 font-tactical text-sm font-bold text-cyan-300 shrink-0">10.0s</span>
                 </div>
-
                 <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800 mb-3">
                     <div id="seq-timer-bar" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-rose-500 transition-all duration-100" style="width: 100%;"></div>
                 </div>
-
                 <div class="grid grid-cols-3 gap-2 mb-4 text-center">
                     <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2">
                         <div class="text-[10px] uppercase text-slate-400 font-bold">Nível</div>
@@ -412,7 +441,6 @@
                         <div id="seq-reward-preview" class="font-tactical text-sm font-bold text-amber-400 leading-7">+30 XP / +18 Ouro</div>
                     </div>
                 </div>
-
                 <div id="seq-start-box" class="rounded-2xl bg-slate-950/90 border border-slate-800 p-5 text-center mb-3">
                     <div id="seq-kind-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-2">P.A. & P.G.</div>
                     <div id="seq-prompt" class="font-tactical text-2xl sm:text-3xl font-bold text-white mb-4">Pronto para o desafio?</div>
@@ -420,7 +448,6 @@
                         Iniciar Sequência
                     </button>
                 </div>
-
                 <div id="seq-options" class="grid grid-cols-2 gap-2.5"></div>
                 <p id="seq-feedback" class="text-xs font-bold text-center text-slate-400 mt-3 min-h-[18px]"></p>
             </div>
@@ -964,7 +991,7 @@
 
             <div id="login-error-msg" class="hidden text-xs font-bold text-red-400 bg-red-950/60 border border-red-500/40 rounded-xl px-3 py-2"></div>
             <div class="mt-3 flex justify-end">
-                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-003</span>
+                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-005</span>
             </div>
         </div>
     </div>
@@ -1339,7 +1366,6 @@
                 }, { onConflict: 'squad_key,game_key' });
                 if (error) {
                     setSyncStatus(`Erro ao salvar jogo: ${error.message}`, false);
-                    console.warn('Supabase daily_game_states error:', error.message);
                 } else {
                     setSyncStatus('Supabase online • Progresso salvo', true);
                 }
@@ -1364,9 +1390,7 @@
                         let localSaved = null;
                         try { localSaved = JSON.parse(localStorage.getItem(`terceirao_${row.game_key}_daily_${squadKey}`) || 'null'); } catch (e) {}
                         const sameDayLocal = localSaved && localSaved.dayKey === row.day_key;
-                        if (sameDayLocal && localMs > remoteMs + 1500) {
-                            return;
-                        }
+                        if (sameDayLocal && localMs > remoteMs + 1500) return;
                         dailyGameStatesCache[squadKey][row.game_key] = row;
                         const localPayload = {
                             dayKey: row.day_key,
@@ -1424,7 +1448,6 @@
             const { error } = await sbClient.from('squad_profiles').upsert(payload, { onConflict: 'squad_id' });
             if (error) {
                 setSyncStatus(`Erro Supabase: ${error.message}`, false);
-                console.warn('Supabase squad sync error:', error.message);
             } else {
                 setSyncStatus('Supabase online • Progresso salvo', true);
             }
@@ -1509,7 +1532,6 @@
             } catch (err) {
                 supabaseOnline = false;
                 setSyncStatus('Modo offline (cache local)', false);
-                console.warn('Supabase load error:', err.message || err);
             }
         }
 
@@ -1699,7 +1721,77 @@
             if (tabName === 'professor') { populateProfSquads(); updateFormulaPreview(); renderProfVouchers(); }
         }
 
-        // ===== MINIGAMES (ISOLADOS POR ESQUADRÃO E SINCRONIZADOS NO SUPABASE) =====
+        // ===== DUNGEON =====
+        let dungeonInterval = null;
+        function getRemainingDungeonSeconds(floorId) {
+            if (!userState || !userState.dungeonTimers) return DUNGEON_MIN_SECONDS;
+            const startedAt = userState.dungeonTimers[floorId];
+            if (!startedAt) return DUNGEON_MIN_SECONDS;
+            const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+            return Math.max(0, DUNGEON_MIN_SECONDS - elapsed);
+        }
+        function formatMMSS(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        function renderDungeon() {
+            const grid = document.getElementById('dungeon-grid');
+            if (!grid || !userState) return;
+            const doneCount = Object.keys(userState.dungeonResults || {}).length;
+            const progEl = document.getElementById('dungeon-progress-text');
+            if (progEl) progEl.textContent = `${doneCount} / ${dungeonFloors.length}`;
+
+            let unlockedIdx = 0;
+            while (unlockedIdx < dungeonFloors.length && userState.dungeonResults[dungeonFloors[unlockedIdx].id]) {
+                unlockedIdx++;
+            }
+
+            grid.innerHTML = dungeonFloors.map((floor, idx) => {
+                const res = userState.dungeonResults[floor.id];
+                const answered = !!res;
+                const isLockedFloor = !answered && idx > unlockedIdx;
+                if (!answered && !isLockedFloor && !userState.dungeonTimers[floor.id]) {
+                    userState.dungeonTimers[floor.id] = Date.now();
+                    try { localStorage.setItem('terceirao_team_profiles', JSON.stringify(userProfiles)); } catch (e) {}
+                }
+                const remSec = answered ? 0 : getRemainingDungeonSeconds(floor.id);
+                const waitingTimer = !answered && !isLockedFloor && remSec > 0;
+
+                return `<div class="glass-card rounded-2xl p-4 border ${answered ? (res.correct ? 'border-emerald-500/50' : 'border-rose-500/50') : (isLockedFloor ? 'border-slate-800 opacity-55' : 'border-purple-500/40')}">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-xs font-bold text-purple-300">Andar ${idx + 1} • ${floor.title}</span>
+                        <span class="text-[10px] font-bold ${answered ? (res.correct ? 'text-emerald-400' : 'text-rose-400') : (isLockedFloor ? 'text-slate-500' : (waitingTimer ? 'text-amber-300' : 'text-emerald-300'))}">
+                            ${answered ? (res.correct ? '✅ Concluído' : '❌ Errado') : (isLockedFloor ? '🔒 Bloqueado' : (waitingTimer ? `⏳ ${formatMMSS(remSec)}` : '🔓 Liberado'))}
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-200 mb-3">${isLockedFloor ? 'Conclua o andar anterior para revelar.' : floor.prompt}</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        ${floor.options.map((opt, oIdx) => {
+                            let cls = 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200';
+                            if (answered) {
+                                if (oIdx === floor.correct) cls = 'border-emerald-400 bg-emerald-600/30 text-emerald-200 font-bold';
+                                else if (oIdx === res.chosen) cls = 'border-rose-400 bg-rose-600/30 text-rose-200 font-bold';
+                                else cls = 'border-slate-800 bg-slate-900/50 text-slate-500';
+                            } else if (isLockedFloor || waitingTimer) {
+                                cls = 'border-slate-800 bg-slate-900/50 text-slate-500 cursor-not-allowed';
+                            }
+                            const disabled = answered || isLockedFloor || waitingTimer;
+                            return `<button type="button" ${disabled ? 'disabled' : ''} onclick="answerDungeon('${floor.id}',${oIdx})" class="px-3 py-2 rounded-xl border text-xs text-left ${cls}">${opt}</button>`;
+                        }).join('')}
+                    </div>
+                </div>`;
+            }).join('');
+
+            if (!dungeonInterval) {
+                dungeonInterval = setInterval(() => {
+                    const tab = document.getElementById('tab-dungeon');
+                    if (tab && !tab.classList.contains('hidden')) renderDungeon();
+                }, 1000);
+            }
+        }
+
+        // ===== MINIGAMES =====
         const MATCH3_SIZE = 6, MATCH3_BASE_GOAL = 1200, MATCH3_BASE_MOVES = 18, MATCH3_TIME_LIMIT_MS = 10000;
         const MATCH3_TOKENS = [
             { id: 'book', icon: '📚', bg: 'bg-sky-500/20 border-sky-400/40' },
@@ -2016,46 +2108,154 @@
             criptoNumbers = pool.slice(0, 4);
             const [a, b, c] = criptoNumbers; const ops = ['+', '-', '*'];
             let t = evalExprSafe(`${a}${ops[Math.floor(Math.random() * 3)]}${b}${ops[Math.floor(Math.random() * 3)]}${c}`);
-            if (!Number.isFinite(t) || t <= 0 || t > 400) t = a * b + c;
+            if (!Number.isFinite(t) || t <= 0 || t > 300) t = a * b + c;
             criptoTarget = Math.round(t);
-            document.getElementById('cripto-level-badge').textContent = `Nível ${criptoLevel}`;
             document.getElementById('cripto-target').textContent = String(criptoTarget);
+            document.getElementById('cripto-level-badge').textContent = `Nível ${criptoLevel}`;
             renderCriptoUI();
             if (startTimer && criptoActive && !criptoLockedToday) startCriptoTimer();
         }
-        function criptoPushNum(idx) { if (!criptoActive || criptoLockedToday || criptoUsedIdx.has(idx)) return; const last = criptoTokens[criptoTokens.length - 1]; if (last && last.type === 'num') return; criptoUsedIdx.add(idx); criptoTokens.push({ type: 'num', idx, value: criptoNumbers[idx] }); renderCriptoUI(); }
-        function criptoPushOp(op) { if (!criptoActive || criptoLockedToday) return; const last = criptoTokens[criptoTokens.length - 1]; if (!last || last.type !== 'num') return; criptoTokens.push({ type: 'op', value: op }); renderCriptoUI(); }
-        function criptoClear() { if (!criptoActive || criptoLockedToday) return; criptoUsedIdx = new Set(); criptoTokens = []; renderCriptoUI(); }
         function renderCriptoUI() {
-            const lockedOut = !criptoActive || criptoLockedToday;
-            document.getElementById('cripto-nums').innerHTML = criptoNumbers.map((n, idx) => `<button type="button" ${criptoUsedIdx.has(idx) || lockedOut ? 'disabled' : ''} onclick="criptoPushNum(${idx})" class="py-3 rounded-xl border font-tactical text-xl font-bold ${criptoUsedIdx.has(idx) || lockedOut ? 'bg-slate-900/40 border-slate-800 text-slate-600' : 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200'}">${n}</button>`).join('');
-            document.getElementById('cripto-expr').textContent = criptoTokens.map(t => t.value === '*' ? '×' : (t.value === '/' ? '÷' : t.value)).join(' ') || '—';
+            const numsEl = document.getElementById('cripto-nums');
+            if (numsEl) {
+                numsEl.innerHTML = criptoNumbers.map((n, idx) => {
+                    const used = criptoUsedIdx.has(idx);
+                    return `<button type="button" ${used || !criptoActive || criptoLockedToday ? 'disabled' : ''} onclick="criptoPushNum(${idx})" class="py-2.5 rounded-xl border font-tactical text-xl font-bold ${used ? 'bg-slate-900/50 border-slate-800 text-slate-600 cursor-not-allowed' : 'bg-slate-900 hover:bg-emerald-500/20 border-emerald-500/40 text-emerald-300'}">${n}</button>`;
+                }).join('');
+            }
+            const exprEl = document.getElementById('cripto-expr');
+            if (exprEl) exprEl.textContent = criptoTokens.length ? criptoTokens.join(' ') : '—';
         }
+        function criptoPushNum(idx) {
+            if (!criptoActive || criptoLockedToday || criptoUsedIdx.has(idx)) return;
+            const last = criptoTokens[criptoTokens.length - 1];
+            if (typeof last === 'number') return;
+            criptoUsedIdx.add(idx);
+            criptoTokens.push(criptoNumbers[idx]);
+            renderCriptoUI();
+        }
+        function criptoPushOp(op) {
+            if (!criptoActive || criptoLockedToday || !criptoTokens.length) return;
+            const last = criptoTokens[criptoTokens.length - 1];
+            if (typeof last === 'string') criptoTokens[criptoTokens.length - 1] = op;
+            else criptoTokens.push(op);
+            renderCriptoUI();
+        }
+        function criptoClear() { criptoUsedIdx = new Set(); criptoTokens = []; renderCriptoUI(); }
         function criptoSubmit() {
             if (!criptoActive || criptoLockedToday) return;
-            const val = evalExprSafe(criptoTokens.map(t => t.value).join(''));
-            if (!Number.isFinite(val)) return failCriptoRun('❌ Expressão inválida!');
-            if (Math.abs(val - criptoTarget) < 1e-6) {
-                stopCriptoTimer(); const xpGain = 70 + (criptoLevel - 1) * 20, coinGain = 35 + (criptoLevel - 1) * 12; criptoLevel++; saveCriptoState(); playSound('levelup');
+            const expr = criptoTokens.join(' ');
+            const val = evalExprSafe(expr);
+            if (!Number.isFinite(val)) return showToast('Expressão inválida.', 'warning');
+            if (Math.abs(val - criptoTarget) < 0.0001) {
+                stopCriptoTimer();
+                const xpGain = 50 + (criptoLevel - 1) * 18, coinGain = 25 + (criptoLevel - 1) * 10;
+                criptoLevel++; saveCriptoState(); playSound('levelup');
                 if (userState) { userState.xp += xpGain; userState.coins += coinGain; saveCurrentUserProfile(); updateHUD(); }
+                showToast(`🧮 Alvo atingido! +${xpGain} XP e +${coinGain} Ouro!`, 'success');
                 generateCriptoPuzzle(true);
-            } else failCriptoRun(`❌ Resultado ${val} diferente de ${criptoTarget}!`);
+            } else {
+                failCriptoRun(`❌ Resultado foi ${val} (alvo: ${criptoTarget}).`);
+            }
         }
 
-        // Dungeon, Ranking, Arena, Loja, Vales Reais (com RPC atômica no Supabase), Duelos, Medalhas, Dossiê, Login, Professor
-        function ensureDungeonFloorStarted(id) { if (!userState.dungeonTimers[id]) { userState.dungeonTimers[id] = Date.now(); saveCurrentUserProfile(); } }
-        function getCurrentDungeonFloorIndex() { const idx = dungeonFloors.findIndex(f => !userState.dungeonResults[f.id]); return idx === -1 ? dungeonFloors.length : idx; }
-        function getRemainingDungeonSeconds(id) { ensureDungeonFloorStarted(id); return Math.max(0, DUNGEON_MIN_SECONDS - Math.floor((Date.now() - userState.dungeonTimers[id]) / 1000)); }
-        function formatMMSS(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
-        function renderDungeon() {
-            const currentIdx = getCurrentDungeonFloorIndex();
-            document.getElementById('dungeon-progress-text').textContent = `${dungeonFloors.filter(f => userState.dungeonResults[f.id]).length} / ${dungeonFloors.length}`;
-            document.getElementById('dungeon-grid').innerHTML = dungeonFloors.map((f, idx) => {
-                const res = userState.dungeonResults[f.id], isDone = !!res, isCurrent = idx === currentIdx, isLocked = idx > currentIdx && !isDone;
-                const remSec = isCurrent ? getRemainingDungeonSeconds(f.id) : 0, canAnswer = isCurrent && remSec === 0;
-                return `<div class="glass-card rounded-2xl p-4 border ${isDone ? (res.correct ? 'border-emerald-500/50' : 'border-rose-500/50') : (isCurrent ? 'border-purple-400/60' : 'border-slate-800 opacity-60')}"><div class="flex items-center justify-between gap-2 mb-1.5"><span class="text-xs font-bold text-purple-300">Andar ${idx + 1} • ${f.title}</span><span class="text-[10px] font-bold ${isDone ? (res.correct ? 'text-emerald-400' : 'text-rose-400') : (isCurrent ? 'text-amber-300' : 'text-slate-500')}">${isDone ? (res.correct ? '✅ Concluído' : '❌ Falhou') : (isCurrent ? (canAnswer ? '🔓 Liberado' : `⏳ ${formatMMSS(remSec)}`) : '🔒 Bloqueado')}</span></div><p class="text-xs text-slate-200 mb-3">${isLocked ? 'Conclua o andar anterior.' : f.prompt}</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${f.options.map((opt, oIdx) => { let cls = 'border-slate-700 bg-slate-900 text-slate-300', dis = true; if (isDone) { if (oIdx === f.correct) cls = 'border-emerald-400 bg-emerald-600/30 text-emerald-200 font-bold'; else if (oIdx === res.chosen) cls = 'border-rose-400 bg-rose-600/30 text-rose-200 font-bold'; } else if (canAnswer) { dis = false; cls = 'border-purple-500/50 bg-slate-900 hover:bg-purple-900/40 text-white cursor-pointer'; } return `<button type="button" ${dis ? 'disabled' : ''} onclick="answerDungeon('${f.id}',${oIdx})" class="px-3 py-2 rounded-xl border text-xs text-left ${cls}">${opt}</button>`; }).join('')}</div></div>`;
+        // ===== ARSENAL & LOJA =====
+        function buildAvatarSvgMarkup(eq = {}) {
+            const bg = shopItems.find(i => i.id === eq.background), helm = shopItems.find(i => i.id === eq.helmet), chest = shopItems.find(i => i.id === eq.chest), legs = shopItems.find(i => i.id === eq.legs), boots = shopItems.find(i => i.id === eq.boots), rH = shopItems.find(i => i.id === eq.rightHand), lH = shopItems.find(i => i.id === eq.leftHand);
+            return `<rect x="0" y="0" width="260" height="320" rx="18" fill="${bg ? bg.color : '#0f172a'}" opacity="0.35" /><ellipse cx="130" cy="286" rx="68" ry="14" fill="#38bdf8" opacity="0.22" /><rect x="98" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="136" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="94" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="132" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="86" y="108" width="88" height="84" rx="16" fill="${chest ? chest.color : '#1e293b'}" stroke="#e2e8f0" stroke-opacity="0.25" /><circle cx="130" cy="74" r="30" fill="#cbd5e1" /><path d="M96 72 Q130 32 164 72 Z" fill="${helm ? helm.color : '#64748b'}" /><rect x="192" y="72" width="12" height="150" rx="5" fill="${rH ? rH.color : '#f59e0b'}" /><polygon points="198,48 184,78 212,78" fill="#fbbf24" /><path d="M46 118 L82 118 L76 184 Q64 206 52 184 Z" fill="${lH ? lH.color : '#0284c7'}" stroke="#e2e8f0" stroke-opacity="0.35" />`;
+        }
+        function renderAvatar() {
+            if (!userState) return;
+            const st = computeProfileStats(userState.xp, userState.equipped);
+            document.getElementById('avatar-player-name').textContent = userState.squadName;
+            document.getElementById('avatar-squad-subtitle').textContent = userState.room;
+            document.getElementById('avatar-crest').textContent = userState.crest;
+            document.getElementById('avatar-atk').textContent = st.atk;
+            document.getElementById('avatar-def').textContent = st.def;
+            document.getElementById('avatar-svg').innerHTML = buildAvatarSvgMarkup(userState.equipped);
+
+            const slotsEl = document.getElementById('avatar-equipped-slots');
+            if (slotsEl) {
+                const slotOrder = ['helmet', 'chest', 'rightHand', 'leftHand', 'legs', 'boots', 'background', 'tutor'];
+                slotsEl.innerHTML = slotOrder.map(slot => {
+                    const eqId = userState.equipped ? userState.equipped[slot] : null;
+                    const item = eqId ? shopItems.find(i => i.id === eqId) : null;
+                    const rClass = item ? `rarity-filter-${item.rarity}` : '';
+                    return `<div class="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-slate-900/90 border ${item ? (rarityStyles[item.rarity] || rarityStyles.Normal).border : 'border-slate-800'}" title="${item ? item.name : slotMeta[slot].short}">
+                        <div class="equip-sprite sprite-${slot} ${rClass} !w-11 !h-11 flex items-center justify-center text-lg">${item ? '' : `<span class="opacity-40">${slotMeta[slot].icon}</span>`}</div>
+                        <span class="text-[9px] font-bold text-slate-400 truncate w-full text-center">${slotMeta[slot].short}</span>
+                    </div>`;
+                }).join('');
+            }
+        }
+        function setShopFilter(slot) {
+            currentShopFilter = slot;
+            document.querySelectorAll('.shop-filter-btn').forEach(b => b.className = b.dataset.slot === slot
+                ? 'shop-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow'
+                : (b.dataset.slot === 'vales' ? 'shop-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 border border-amber-500/40 text-amber-300' : 'shop-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:text-white'));
+            renderShop();
+        }
+        function renderShop() {
+            const grid = document.getElementById('shop-grid');
+            if (!grid || !userState) return;
+            if (currentShopFilter === 'vales') {
+                if (!realVouchers.length) { grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-8">Nenhum vale real disponível.</div>`; return; }
+                grid.innerHTML = realVouchers.map(v => {
+                    const sold = !!v.claimedBy;
+                    return `<div class="glass-card rounded-xl p-4 border ${sold ? 'border-slate-700/70 opacity-70' : 'border-amber-500/60 glow-gold'} flex flex-col justify-between gap-3"><div><div class="flex items-center justify-between gap-1 mb-1.5"><span class="text-[10px] font-bold uppercase text-amber-400">🎟️ Vale Real</span><span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${sold ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'}">${sold ? 'Esgotado' : '1 Disponível'}</span></div><h4 class="font-tactical text-lg font-bold text-white">${v.title}</h4><p class="text-[11px] text-slate-300 mt-1">${v.desc || ''}</p></div>${sold ? `<div class="w-full py-2 px-2 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-400 text-center">Resgatado por: <span class="text-amber-300">${v.claimedBy}</span></div>` : `<button type="button" onclick="buyRealVoucher('${v.id}')" class="w-full py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950">Resgatar (${v.price.toLocaleString('pt-BR')} 🪙)</button>`}</div>`;
+                }).join('');
+                return;
+            }
+            const list = currentShopFilter === 'all' ? shopItems : shopItems.filter(i => i.slot === currentShopFilter);
+            grid.innerHTML = list.slice(0, 48).map(item => {
+                const owned = userState.ownedItems.includes(item.id), eq = userState.equipped[item.slot] === item.id, rStyle = rarityStyles[item.rarity] || rarityStyles.Normal;
+                return `<div class="glass-card rounded-xl p-3.5 border ${rStyle.border} flex flex-col justify-between gap-2.5"><div class="flex items-center gap-2.5"><div class="equip-sprite sprite-${item.slot} rarity-filter-${item.rarity}"></div><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-1 mb-1"><span class="text-[10px] font-bold text-slate-400 uppercase">${slotMeta[item.slot].short}</span><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${rStyle.badge}">${item.rarity}</span></div><h4 class="text-xs font-bold text-white truncate">${item.name}</h4><div class="text-[11px] text-slate-300 mt-1">⚔️ +${item.atk} • 🛡️ +${item.def}</div></div></div>${eq ? `<button type="button" disabled class="w-full py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">Equipado</button>` : owned ? `<button type="button" onclick="equipShopItem('${item.id}')" class="w-full py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white">Equipar</button>` : `<button type="button" onclick="buyShopItem('${item.id}')" class="w-full py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">Comprar (${item.price} 🪙)</button>`}</div>`;
             }).join('');
         }
+        function buyShopItem(id) { const item = shopItems.find(i => i.id === id); if (!item || userState.ownedItems.includes(id)) return; if (userState.coins < item.price) return showToast('🪙 Ouro insuficiente.', 'warning'); userState.coins -= item.price; userState.ownedItems.push(id); userState.equipped[item.slot] = id; saveCurrentUserProfile(); updateHUD(); renderAvatar(); renderShop(); showToast(`🛡️ ${item.name} equipado!`, 'success'); }
+        function equipShopItem(id) { const item = shopItems.find(i => i.id === id); if (!item) return; userState.equipped[item.slot] = id; saveCurrentUserProfile(); renderAvatar(); renderShop(); }
+
+        async function buyRealVoucher(voucherId) {
+            const v = realVouchers.find(x => x.id === voucherId); if (!v || v.claimedBy) return showToast('Vale já resgatado!', 'warning');
+            if (userState.coins < v.price) return showToast('🪙 Ouro insuficiente.', 'warning');
+            const label = `${userState.squadName} (${userState.room})`;
+
+            if (sbClient) {
+                const { data: ok, error } = await sbClient.rpc('claim_real_voucher', { p_voucher_id: voucherId, p_squad_label: label });
+                if (error || !ok) {
+                    await loadFromSupabase();
+                    return showToast('Outra equipe acabou de resgatar este vale!', 'warning');
+                }
+            }
+
+            userState.coins -= v.price;
+            v.claimedBy = label;
+            v.claimedAt = new Date().toLocaleString('pt-BR');
+            saveCurrentUserProfile(); saveRealVouchers(); updateHUD(); renderShop(); renderProfVouchers();
+            playSound('voucher'); showToast(`🎟️ ${v.title} resgatado!`, 'success'); openVoucherCelebration(v);
+        }
+
+        function renderProfVouchers() {
+            const el = document.getElementById('prof-voucher-list'); if (!el) return;
+            if (!realVouchers.length) { el.innerHTML = '<div class="text-xs text-slate-500">Nenhum vale adicionado.</div>'; return; }
+            el.innerHTML = realVouchers.map(v => `<div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-xs font-bold text-white truncate">🎟️ ${v.title} <span class="text-amber-400">(${v.price.toLocaleString('pt-BR')} 🪙)</span></div><div class="text-[10px] ${v.claimedBy ? 'text-emerald-400' : 'text-slate-400'}">${v.claimedBy ? `Resgatado por ${v.claimedBy}` : 'Disponível (estoque: 1)'}</div></div><button type="button" onclick="removeRealVoucher('${v.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-300">Excluir</button></div>`).join('');
+        }
+        async function removeRealVoucher(id) {
+            realVouchers = realVouchers.filter(v => v.id !== id); saveRealVouchers(); renderProfVouchers(); renderShop();
+            if (sbClient) await sbClient.from('real_vouchers').delete().eq('id', id);
+        }
+        document.getElementById('prof-voucher-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = (document.getElementById('voucher-type').value || '').trim(); if (!title) return;
+            const price = Math.max(50, parseInt(document.getElementById('voucher-price').value, 10) || 1000);
+            const desc = (document.getElementById('voucher-desc').value || '').trim() || `Vantagem real (${title}).`;
+            const id = 'voucher_' + Date.now();
+            realVouchers.unshift({ id, title, price, desc, claimedBy: null, claimedAt: null });
+            saveRealVouchers(); document.getElementById('voucher-type').value = ''; document.getElementById('voucher-desc').value = '';
+            renderProfVouchers(); renderShop(); showToast(`🎟️ "${title}" adicionado!`, 'success');
+            if (sbClient) await sbClient.from('real_vouchers').insert({ id, title, description: desc, price });
+        });
+
         function answerDungeon(floorId, chosenIdx) {
             if (userState.dungeonResults[floorId]) return;
             const floor = dungeonFloors.find(f => f.id === floorId); if (!floor) return;
@@ -2115,72 +2315,6 @@
             } else { playSound('error'); showToast('❌ Resposta incorreta.', 'error'); }
             saveCurrentUserProfile(); updateHUD(); renderMissions(); renderRanking();
         }
-        function buildAvatarSvgMarkup(eq = {}) {
-            const bg = shopItems.find(i => i.id === eq.background), helm = shopItems.find(i => i.id === eq.helmet), chest = shopItems.find(i => i.id === eq.chest), legs = shopItems.find(i => i.id === eq.legs), boots = shopItems.find(i => i.id === eq.boots), rH = shopItems.find(i => i.id === eq.rightHand), lH = shopItems.find(i => i.id === eq.leftHand);
-            return `<rect x="0" y="0" width="260" height="320" rx="18" fill="${bg ? bg.color : '#0f172a'}" opacity="0.35" /><ellipse cx="130" cy="286" rx="68" ry="14" fill="#38bdf8" opacity="0.22" /><rect x="98" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="136" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="94" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="132" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="86" y="108" width="88" height="84" rx="16" fill="${chest ? chest.color : '#1e293b'}" stroke="#e2e8f0" stroke-opacity="0.25" /><circle cx="130" cy="74" r="30" fill="#cbd5e1" /><path d="M96 72 Q130 32 164 72 Z" fill="${helm ? helm.color : '#64748b'}" /><rect x="192" y="72" width="12" height="150" rx="5" fill="${rH ? rH.color : '#f59e0b'}" /><polygon points="198,48 184,78 212,78" fill="#fbbf24" /><path d="M46 118 L82 118 L76 184 Q64 206 52 184 Z" fill="${lH ? lH.color : '#0284c7'}" stroke="#e2e8f0" stroke-opacity="0.35" />`;
-        }
-        function renderAvatar() { const st = computeProfileStats(userState.xp, userState.equipped); document.getElementById('avatar-player-name').textContent = userState.squadName; document.getElementById('avatar-squad-subtitle').textContent = userState.room; document.getElementById('avatar-crest').textContent = userState.crest; document.getElementById('avatar-atk').textContent = st.atk; document.getElementById('avatar-def').textContent = st.def; document.getElementById('avatar-svg').innerHTML = buildAvatarSvgMarkup(userState.equipped); }
-        function setShopFilter(slot) { currentShopFilter = slot; document.querySelectorAll('.shop-filter-btn').forEach(b => b.className = b.dataset.slot === slot ? 'shop-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow' : (b.dataset.slot === 'vales' ? 'shop-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 border border-amber-500/40 text-amber-300' : 'shop-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:text-white')); renderShop(); }
-        function renderShop() {
-            const grid = document.getElementById('shop-grid'); if (!grid) return;
-            if (currentShopFilter === 'vales') {
-                if (!realVouchers.length) { grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-8">Nenhum vale real disponível.</div>`; return; }
-                grid.innerHTML = realVouchers.map(v => {
-                    const sold = !!v.claimedBy;
-                    return `<div class="glass-card rounded-xl p-4 border ${sold ? 'border-slate-700/70 opacity-70' : 'border-amber-500/60 glow-gold'} flex flex-col justify-between gap-3"><div><div class="flex items-center justify-between gap-1 mb-1.5"><span class="text-[10px] font-bold uppercase text-amber-400">🎟️ Vale Real</span><span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${sold ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'}">${sold ? 'Esgotado' : '1 Disponível'}</span></div><h4 class="font-tactical text-lg font-bold text-white">${v.title}</h4><p class="text-[11px] text-slate-300 mt-1">${v.desc || ''}</p></div>${sold ? `<div class="w-full py-2 px-2 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-400 text-center">Resgatado por: <span class="text-amber-300">${v.claimedBy}</span></div>` : `<button type="button" onclick="buyRealVoucher('${v.id}')" class="w-full py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950">Resgatar (${v.price.toLocaleString('pt-BR')} 🪙)</button>`}</div>`;
-                }).join('');
-                return;
-            }
-            const list = currentShopFilter === 'all' ? shopItems : shopItems.filter(i => i.slot === currentShopFilter);
-            grid.innerHTML = list.slice(0, 48).map(item => {
-                const owned = userState.ownedItems.includes(item.id), eq = userState.equipped[item.slot] === item.id, rStyle = rarityStyles[item.rarity] || rarityStyles.Normal;
-                return `<div class="glass-card rounded-xl p-3.5 border ${rStyle.border} flex flex-col justify-between gap-2.5"><div><div class="flex items-center justify-between gap-1 mb-1"><span class="text-[10px] font-bold text-slate-400 uppercase">${slotMeta[item.slot].short}</span><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${rStyle.badge}">${item.rarity}</span></div><h4 class="text-xs font-bold text-white truncate">${item.name}</h4><div class="text-[11px] text-slate-300 mt-1">⚔️ +${item.atk} • 🛡️ +${item.def}</div></div>${eq ? `<button type="button" disabled class="w-full py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">Equipado</button>` : owned ? `<button type="button" onclick="equipShopItem('${item.id}')" class="w-full py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white">Equipar</button>` : `<button type="button" onclick="buyShopItem('${item.id}')" class="w-full py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">Comprar (${item.price} 🪙)</button>`}</div>`;
-            }).join('');
-        }
-        function buyShopItem(id) { const item = shopItems.find(i => i.id === id); if (!item || userState.ownedItems.includes(id)) return; if (userState.coins < item.price) return showToast('🪙 Ouro insuficiente.', 'warning'); userState.coins -= item.price; userState.ownedItems.push(id); userState.equipped[item.slot] = id; saveCurrentUserProfile(); updateHUD(); renderAvatar(); renderShop(); showToast(`🛡️ ${item.name} equipado!`, 'success'); }
-        function equipShopItem(id) { const item = shopItems.find(i => i.id === id); if (!item) return; userState.equipped[item.slot] = id; saveCurrentUserProfile(); renderAvatar(); renderShop(); }
-
-        async function buyRealVoucher(voucherId) {
-            const v = realVouchers.find(x => x.id === voucherId); if (!v || v.claimedBy) return showToast('Vale já resgatado!', 'warning');
-            if (userState.coins < v.price) return showToast('🪙 Ouro insuficiente.', 'warning');
-            const label = `${userState.squadName} (${userState.room})`;
-
-            if (sbClient) {
-                const { data: ok, error } = await sbClient.rpc('claim_real_voucher', { p_voucher_id: voucherId, p_squad_label: label });
-                if (error || !ok) {
-                    await loadFromSupabase();
-                    return showToast('Outra equipe acabou de resgatar este vale!', 'warning');
-                }
-            }
-
-            userState.coins -= v.price;
-            v.claimedBy = label;
-            v.claimedAt = new Date().toLocaleString('pt-BR');
-            saveCurrentUserProfile(); saveRealVouchers(); updateHUD(); renderShop(); renderProfVouchers();
-            playSound('voucher'); showToast(`🎟️ ${v.title} resgatado!`, 'success'); openVoucherCelebration(v);
-        }
-
-        function renderProfVouchers() {
-            const el = document.getElementById('prof-voucher-list'); if (!el) return;
-            if (!realVouchers.length) { el.innerHTML = '<div class="text-xs text-slate-500">Nenhum vale adicionado.</div>'; return; }
-            el.innerHTML = realVouchers.map(v => `<div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-xs font-bold text-white truncate">🎟️ ${v.title} <span class="text-amber-400">(${v.price.toLocaleString('pt-BR')} 🪙)</span></div><div class="text-[10px] ${v.claimedBy ? 'text-emerald-400' : 'text-slate-400'}">${v.claimedBy ? `Resgatado por ${v.claimedBy}` : 'Disponível (estoque: 1)'}</div></div><button type="button" onclick="removeRealVoucher('${v.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-300">Excluir</button></div>`).join('');
-        }
-        async function removeRealVoucher(id) {
-            realVouchers = realVouchers.filter(v => v.id !== id); saveRealVouchers(); renderProfVouchers(); renderShop();
-            if (sbClient) await sbClient.from('real_vouchers').delete().eq('id', id);
-        }
-        document.getElementById('prof-voucher-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const title = (document.getElementById('voucher-type').value || '').trim(); if (!title) return;
-            const price = Math.max(50, parseInt(document.getElementById('voucher-price').value, 10) || 1000);
-            const desc = (document.getElementById('voucher-desc').value || '').trim() || `Vantagem real (${title}).`;
-            const id = 'voucher_' + Date.now();
-            realVouchers.unshift({ id, title, price, desc, claimedBy: null, claimedAt: null });
-            saveRealVouchers(); document.getElementById('voucher-type').value = ''; document.getElementById('voucher-desc').value = '';
-            renderProfVouchers(); renderShop(); showToast(`🎟️ "${title}" adicionado!`, 'success');
-            if (sbClient) await sbClient.from('real_vouchers').insert({ id, title, description: desc, price });
-        });
-
         function renderDuelLobby() {
             document.getElementById('duel-lobby-grid').innerHTML = squads.filter(s => s.id !== userState.squadId).map(r => {
                 const done = (userState.dueledThisWeek || []).includes(r.id);
