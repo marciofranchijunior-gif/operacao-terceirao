@@ -2205,6 +2205,16 @@
             if (!m) return;
             m.classList.add('hidden');
             m.classList.remove('flex');
+            m.style.display = 'none';
+        }
+        function openLoginModal() {
+            if (userState) document.getElementById('login-room-select').value = userState.room;
+            populateLoginSquads(); setLoginMode(currentRole === 'professor' ? 'professor' : 'squad');
+            document.getElementById('login-close-btn').classList.toggle('hidden', !hasLoggedIn);
+            const m = document.getElementById('login-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            m.style.display = 'flex';
         }
         async function confirmLoginSquad() {
             try {
@@ -2263,10 +2273,6 @@
                 console.error('Erro no login do professor:', err);
                 showLoginError('Erro ao entrar como professor: ' + (err && err.message ? err.message : 'tente novamente'));
             }
-        }
-        function confirmLoginProfessor() {
-            if ((document.getElementById('login-prof-user').value || '').trim().toLowerCase() !== TEACHER_USER || (document.getElementById('login-prof-pass').value || '').trim() !== TEACHER_PASS) return showLoginError('Credenciais inválidas.');
-            hasLoggedIn = true; currentRole = 'professor'; applyRoleUI(); closeLoginModal(); switchTab('professor'); showToast('🎓 Acesso do Professor liberado!', 'success');
         }
         function populateProfSquads() { const room = document.getElementById('prof-room').value; document.getElementById('prof-squad').innerHTML = squads.filter(s => s.room === room).map(s => `<option value="${s.id}">${s.crest} ${s.name}</option>`).join(''); }
         function updateFormulaPreview() { const opt = document.getElementById('prof-activity').selectedOptions[0]; const grade = Math.max(0, Math.min(10, parseFloat(document.getElementById('prof-grade').value) || 0)); document.getElementById('preview-xp').textContent = `+${Math.round(grade * (parseFloat(opt.dataset.xp) || 100)).toLocaleString('pt-BR')} XP`; document.getElementById('preview-coins').textContent = `+${Math.round(grade * (parseFloat(opt.dataset.coins) || 50)).toLocaleString('pt-BR')} Ouro`; }
