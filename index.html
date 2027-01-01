@@ -91,30 +91,30 @@
         body.mobile-preview-mode #dungeon-progress-card { width: 100% !important; min-width: 0 !important; }
         body.mobile-preview-mode #dungeon-grid { grid-template-columns: 1fr !important; }
 
-        /* ===== SPRITE SHEET 4x2 (Recorte CSS para os 8 slots) ===== */
+        /* ===== SPRITE SHEET 4x2 (Recorte CSS limpo para os 8 slots) ===== */
         .equip-sprite {
             width: 56px;
             height: 56px;
             border-radius: 0.75rem;
             background-image: url('assets/equip_normal.png');
-            background-size: 460% 255%;
+            background-size: 565% 355%;
             background-repeat: no-repeat;
-            background-color: rgba(15, 23, 42, 0.9);
-            border: 1px solid rgba(148, 163, 184, 0.25);
+            background-color: #f1f5f9;
+            border: 1px solid rgba(148, 163, 184, 0.35);
             flex-shrink: 0;
         }
-        .sprite-helmet     { background-position: 8% 31%; }
-        .sprite-chest      { background-position: 36.5% 31%; }
-        .sprite-rightHand  { background-position: 64.5% 31%; }
-        .sprite-leftHand   { background-position: 92.5% 31%; }
-        .sprite-legs       { background-position: 8% 83%; }
-        .sprite-boots      { background-position: 36.5% 83%; }
-        .sprite-background { background-position: 64.5% 83%; }
-        .sprite-tutor      { background-position: 92.5% 83%; }
+        .sprite-helmet     { background-position: 5.5% 36%; }
+        .sprite-chest      { background-position: 35.2% 36%; }
+        .sprite-rightHand  { background-position: 64.8% 36%; }
+        .sprite-leftHand   { background-position: 94.5% 36%; }
+        .sprite-legs       { background-position: 5.5% 89%; }
+        .sprite-boots      { background-position: 35.2% 89%; }
+        .sprite-background { background-position: 64.8% 89%; }
+        .sprite-tutor      { background-position: 94.5% 89%; }
 
         .rpg-showcase {
             display: grid;
-            grid-template-columns: 58px minmax(0, 1fr) 58px;
+            grid-template-columns: 60px minmax(0, 1fr) 60px;
             gap: 8px;
             align-items: center;
             width: 100%;
@@ -139,7 +139,7 @@
             border-radius: 1rem;
             overflow: hidden;
             border: 1px solid rgba(245, 158, 11, 0.35);
-            background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+            background: #090d16;
             min-height: 255px;
             display: flex;
             align-items: center;
@@ -149,10 +149,9 @@
             position: absolute;
             inset: 0;
             background-image: url('assets/equip_normal.png');
-            background-size: 460% 255%;
-            background-position: 64.5% 83%;
-            opacity: 0.38;
-            filter: blur(1px) saturate(1.25);
+            background-size: 565% 355%;
+            background-position: 64.8% 89%;
+            opacity: 0.85;
             pointer-events: none;
         }
         .rpg-center-stage svg {
@@ -1049,7 +1048,7 @@
 
             <div id="login-error-msg" class="hidden text-xs font-bold text-red-400 bg-red-950/60 border border-red-500/40 rounded-xl px-3 py-2"></div>
             <div class="mt-3 flex justify-end">
-                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-006</span>
+                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-007</span>
             </div>
         </div>
     </div>
@@ -2220,7 +2219,7 @@
         // ===== ARSENAL & LOJA =====
         function buildAvatarSvgMarkup(eq = {}) {
             const bg = shopItems.find(i => i.id === eq.background), helm = shopItems.find(i => i.id === eq.helmet), chest = shopItems.find(i => i.id === eq.chest), legs = shopItems.find(i => i.id === eq.legs), boots = shopItems.find(i => i.id === eq.boots), rH = shopItems.find(i => i.id === eq.rightHand), lH = shopItems.find(i => i.id === eq.leftHand);
-            return `<rect x="0" y="0" width="260" height="320" rx="18" fill="${bg ? bg.color : '#0f172a'}" opacity="0.22" /><ellipse cx="130" cy="286" rx="68" ry="14" fill="#38bdf8" opacity="0.28" /><rect x="98" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="136" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="94" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="132" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="86" y="108" width="88" height="84" rx="16" fill="${chest ? chest.color : '#1e293b'}" stroke="#e2e8f0" stroke-opacity="0.35" /><circle cx="130" cy="74" r="30" fill="#f1f5f9" /><path d="M96 72 Q130 32 164 72 Z" fill="${helm ? helm.color : '#64748b'}" /><rect x="192" y="72" width="12" height="150" rx="5" fill="${rH ? rH.color : '#f59e0b'}" /><polygon points="198,48 184,78 212,78" fill="#fbbf24" /><path d="M46 118 L82 118 L76 184 Q64 206 52 184 Z" fill="${lH ? lH.color : '#0284c7'}" stroke="#e2e8f0" stroke-opacity="0.45" />`;
+            return `<rect x="0" y="0" width="260" height="320" rx="18" fill="${bg ? bg.color : '#0f172a'}" opacity="0.08" /><ellipse cx="130" cy="286" rx="68" ry="14" fill="#38bdf8" opacity="0.28" /><rect x="98" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="136" y="185" width="26" height="68" rx="8" fill="${legs ? legs.color : '#334155'}" /><rect x="94" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="132" y="244" width="34" height="24" rx="7" fill="${boots ? boots.color : '#475569'}" /><rect x="86" y="108" width="88" height="84" rx="16" fill="${chest ? chest.color : '#1e293b'}" stroke="#e2e8f0" stroke-opacity="0.35" /><circle cx="130" cy="74" r="30" fill="#f1f5f9" /><path d="M96 72 Q130 32 164 72 Z" fill="${helm ? helm.color : '#64748b'}" /><rect x="192" y="72" width="12" height="150" rx="5" fill="${rH ? rH.color : '#f59e0b'}" /><polygon points="198,48 184,78 212,78" fill="#fbbf24" /><path d="M46 118 L82 118 L76 184 Q64 206 52 184 Z" fill="${lH ? lH.color : '#0284c7'}" stroke="#e2e8f0" stroke-opacity="0.45" />`;
         }
         function buildSlotColumnMarkup(eq = {}, slots = []) {
             return slots.map(slot => {
@@ -2229,7 +2228,7 @@
                 const rClass = item ? `rarity-filter-${item.rarity}` : '';
                 const borderCls = item ? (rarityStyles[item.rarity] || rarityStyles.Normal).border : 'border-slate-800';
                 return `<div class="rpg-slot-box ${borderCls}" title="${item ? item.name : slotMeta[slot].short}">
-                    <div class="equip-sprite sprite-${slot} ${rClass} !w-11 !h-11 flex items-center justify-center text-base">${item ? '' : `<span class="opacity-40">${slotMeta[slot].icon}</span>`}</div>
+                    <div class="equip-sprite sprite-${slot} ${rClass} !w-12 !h-12 flex items-center justify-center text-base">${item ? '' : `<span class="opacity-40">${slotMeta[slot].icon}</span>`}</div>
                     <span class="text-[8px] font-bold text-slate-300 truncate w-full text-center leading-tight">${slotMeta[slot].short}</span>
                 </div>`;
             }).join('');
@@ -2255,30 +2254,6 @@
             const rightEl = document.getElementById('avatar-slots-right');
             if (leftEl) leftEl.innerHTML = buildSlotColumnMarkup(userState.equipped, ['helmet', 'chest', 'legs', 'boots']);
             if (rightEl) rightEl.innerHTML = buildSlotColumnMarkup(userState.equipped, ['rightHand', 'leftHand', 'tutor', 'background']);
-        }
-        function renderAvatar() {
-            if (!userState) return;
-            const st = computeProfileStats(userState.xp, userState.equipped);
-            document.getElementById('avatar-player-name').textContent = userState.squadName;
-            document.getElementById('avatar-squad-subtitle').textContent = userState.room;
-            document.getElementById('avatar-crest').textContent = userState.crest;
-            document.getElementById('avatar-atk').textContent = st.atk;
-            document.getElementById('avatar-def').textContent = st.def;
-            document.getElementById('avatar-svg').innerHTML = buildAvatarSvgMarkup(userState.equipped);
-
-            const slotsEl = document.getElementById('avatar-equipped-slots');
-            if (slotsEl) {
-                const slotOrder = ['helmet', 'chest', 'rightHand', 'leftHand', 'legs', 'boots', 'background', 'tutor'];
-                slotsEl.innerHTML = slotOrder.map(slot => {
-                    const eqId = userState.equipped ? userState.equipped[slot] : null;
-                    const item = eqId ? shopItems.find(i => i.id === eqId) : null;
-                    const rClass = item ? `rarity-filter-${item.rarity}` : '';
-                    return `<div class="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-slate-900/90 border ${item ? (rarityStyles[item.rarity] || rarityStyles.Normal).border : 'border-slate-800'}" title="${item ? item.name : slotMeta[slot].short}">
-                        <div class="equip-sprite sprite-${slot} ${rClass} !w-11 !h-11 flex items-center justify-center text-lg">${item ? '' : `<span class="opacity-40">${slotMeta[slot].icon}</span>`}</div>
-                        <span class="text-[9px] font-bold text-slate-400 truncate w-full text-center">${slotMeta[slot].short}</span>
-                    </div>`;
-                }).join('');
-            }
         }
         function setShopFilter(slot) {
             currentShopFilter = slot;
