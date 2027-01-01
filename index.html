@@ -2207,16 +2207,62 @@
             m.classList.remove('flex');
         }
         async function confirmLoginSquad() {
-            const id = parseInt(document.getElementById('login-squad-select').value, 10), sq = squads.find(s => s.id === id);
-            const typedUser = (document.getElementById('login-squad-user').value || '').trim().toLowerCase();
-            const typedPass = (document.getElementById('login-squad-pass').value || '').trim();
-            if (!sq || typedUser !== getProfileKey(sq.name)) return showLoginError(`Usuário inválido. Use: ${getProfileKey(sq.name)}`);
-            if (typedPass !== DEFAULT_SQUAD_PASS) return showLoginError('Senha incorreta! (Padrão: 1234)');
-            hasLoggedIn = true; currentRole = 'squad'; applyRoleUI(); loadCurrentUser(id); closeLoginModal();
-            await loadFromSupabase();
-            initMatch3Game(false); initTabuadaGame(); initSeqGame(); initGeniusGame(); initStroopGame(); initCriptoGame();
-            updateHUD(); renderRanking(); renderMissions(); renderDungeon(); renderAvatar(); renderShop(); renderAchievements(); switchTab('ranking');
-            showToast(`✅ Logado como ${userState.squadName} (${userState.room})!`, 'success');
+            try {
+                const errEl = document.getElementById('login-error-msg');
+                if (errEl) errEl.classList.add('hidden');
+                const id = parseInt(document.getElementById('login-squad-select').value, 10);
+                const sq = squads.find(s => s.id === id);
+                const typedUser = (document.getElementById('login-squad-user').value || '').trim().toLowerCase();
+                const typedPass = (document.getElementById('login-squad-pass').value || '').trim();
+                if (!sq || typedUser !== getProfileKey(sq.name)) return showLoginError(`Usuário inválido. Use: ${sq ? getProfileKey(sq.name) : ''}`);
+                if (typedPass !== DEFAULT_SQUAD_PASS) return showLoginError('Senha incorreta! (Padrão: 1234)');
+
+                hasLoggedIn = true;
+                currentRole = 'squad';
+                applyRoleUI();
+                loadCurrentUser(id);
+                closeLoginModal();
+
+                // Carrega dados da nuvem sem bloquear o fechamento da tela de login
+                await loadFromSupabase();
+
+                // Inicializa jogos com segurança para não travar a transição
+                try { initMatch3Game(false); } catch (e) { console.warn('Match3 init:', e); }
+                try { initTabuadaGame(); } catch (e) { console.warn('Tabuada init:', e); }
+                try { initSeqGame(); } catch (e) { console.warn('Seq init:', e); }
+                try { initGeniusGame(); } catch (e) { console.warn('Genius init:', e); }
+                try { initStroopGame(); } catch (e) { console.warn('Stroop init:', e); }
+                try { initCriptoGame(); } catch (e) { console.warn('Cripto init:', e); }
+
+                updateHUD();
+                renderRanking();
+                renderMissions();
+                renderDungeon();
+                renderAvatar();
+                renderShop();
+                renderAchievements();
+                switchTab('ranking');
+                showToast(`✅ Logado como ${userState.squadName} (${userState.room})!`, 'success');
+            } catch (err) {
+                console.error('Erro no login:', err);
+                showLoginError('Erro ao entrar: ' + (err && err.message ? err.message : 'tente novamente'));
+            }
+        }
+        function confirmLoginProfessor() {
+            try {
+                const errEl = document.getElementById('login-error-msg');
+                if (errEl) errEl.classList.add('hidden');
+                if ((document.getElementById('login-prof-user').value || '').trim().toLowerCase() !== TEACHER_USER || (document.getElementById('login-prof-pass').value || '').trim() !== TEACHER_PASS) return showLoginError('Credenciais inválidas.');
+                hasLoggedIn = true;
+                currentRole = 'professor';
+                applyRoleUI();
+                closeLoginModal();
+                switchTab('professor');
+                showToast('🎓 Acesso do Professor liberado!', 'success');
+            } catch (err) {
+                console.error('Erro no login do professor:', err);
+                showLoginError('Erro ao entrar como professor: ' + (err && err.message ? err.message : 'tente novamente'));
+            }
         }
         function confirmLoginProfessor() {
             if ((document.getElementById('login-prof-user').value || '').trim().toLowerCase() !== TEACHER_USER || (document.getElementById('login-prof-pass').value || '').trim() !== TEACHER_PASS) return showLoginError('Credenciais inválidas.');
