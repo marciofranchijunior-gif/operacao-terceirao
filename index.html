@@ -148,13 +148,31 @@
         .rpg-center-bg {
             position: absolute;
             inset: 0;
-            background-image: url('assets/equip_normal.png');
-            background-size: auto 340%;
-            background-position: 65.5% 75%;
+            background-image: url('assets/bg_normal.png');
+            background-size: cover;
+            background-position: center center;
             background-repeat: no-repeat;
-            opacity: 0.95;
+            opacity: 1;
             pointer-events: none;
         }
+        .rpg-center-bg.bg-standalone {
+            background-size: cover !important;
+            background-position: center center !important;
+            opacity: 1;
+        }
+        .rpg-center-bg.bg-sheet-4x2 {
+            background-image: url('assets/fundos_8.png') !important;
+            background-size: 400% 200% !important;
+            opacity: 0.98;
+        }
+        .rpg-center-bg.bg-pos-0 { background-position: 0% 0%; }
+        .rpg-center-bg.bg-pos-1 { background-position: 33.333% 0%; }
+        .rpg-center-bg.bg-pos-2 { background-position: 66.666% 0%; }
+        .rpg-center-bg.bg-pos-3 { background-position: 100% 0%; }
+        .rpg-center-bg.bg-pos-4 { background-position: 0% 100%; }
+        .rpg-center-bg.bg-pos-5 { background-position: 33.333% 100%; }
+        .rpg-center-bg.bg-pos-6 { background-position: 66.666% 100%; }
+        .rpg-center-bg.bg-pos-7 { background-position: 100% 100%; }
         .rpg-center-stage svg,
         .rpg-center-stage img.char-art {
             position: relative;
@@ -1066,7 +1084,7 @@
 
             <div id="login-error-msg" class="hidden text-xs font-bold text-red-400 bg-red-950/60 border border-red-500/40 rounded-xl px-3 py-2"></div>
             <div class="mt-3 flex justify-end">
-                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">01012027-011</span>
+                <span id="app-version-label" class="text-[10px] font-mono text-slate-500 select-all">02012027-001</span>
             </div>
         </div>
     </div>
@@ -2270,7 +2288,24 @@
             const el = document.getElementById(elId);
             if (!el) return;
             const bgItem = eq.background ? shopItems.find(i => i.id === eq.background) : null;
-            el.className = `rpg-center-bg ${bgItem ? `rarity-sheet-${bgItem.rarity}` : 'rarity-sheet-Normal'}`;
+            const rarity = bgItem ? bgItem.rarity : 'Normal';
+            const slugMap = {
+                Normal: 'normal',
+                Raro: 'raro',
+                Épico: 'epico',
+                Lendário: 'lendario',
+                Mítico: 'mitico',
+                Divino: 'divino',
+                Supremo: 'supremo',
+                Transcendente: 'transcendente'
+            };
+            const slug = slugMap[rarity] || 'normal';
+            const standaloneUrl = `assets/bg_${slug}.png`;
+
+            // Usa diretamente o PNG individual da raridade em cover (100% do palco, sem distorção)
+            el.className = 'rpg-center-bg bg-standalone';
+            el.style.backgroundImage = `url('${standaloneUrl}')`;
+            el.dataset.bgRarity = rarity;
         }
         function renderAvatar() {
             if (!userState) return;
